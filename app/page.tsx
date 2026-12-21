@@ -191,17 +191,19 @@ export default function HomePage() {
 
             <article className="rounded-xl border border-border bg-muted p-5 text-left font-mono text-sm">
               <p className="text-muted-foreground">
-                $ npx env-typegen --input .env.example --output env.generated.ts
+                $ npx @xlameiro/env-typegen --input .env.example --output
+                env.generated.ts
               </p>
               <p className="mt-2 text-muted-foreground">
-                $ npx env-typegen check --env .env --contract env.contract.ts
-              </p>
-              <p className="mt-2 text-muted-foreground">
-                $ npx env-typegen diff --targets .env,.env.production --contract
+                $ npx @xlameiro/env-typegen check --env .env --contract
                 env.contract.ts
               </p>
               <p className="mt-2 text-muted-foreground">
-                $ npx env-typegen doctor --env .env --targets
+                $ npx @xlameiro/env-typegen diff --targets .env,.env.production
+                --contract env.contract.ts
+              </p>
+              <p className="mt-2 text-muted-foreground">
+                $ npx @xlameiro/env-typegen doctor --env .env --targets
                 .env,.env.production --json
               </p>
             </article>

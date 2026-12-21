@@ -21,7 +21,7 @@ body:
       label: Steps to reproduce
       description: How can we reproduce this issue?
       placeholder: |
-        1. Run `npx env-typegen ...`
+        1. Run `npx @xlameiro/env-typegen ...`
         2. Open the generated file
         3. See error
     validations:
@@ -57,7 +57,7 @@ body:
     id: version
     attributes:
       label: env-typegen version
-      description: Output of `npx env-typegen --version`, or the version in your package.json.
+      description: Output of `npx @xlameiro/env-typegen --version`, or the version in your package.json.
       placeholder: e.g. 0.3.0
     validations:
       required: true

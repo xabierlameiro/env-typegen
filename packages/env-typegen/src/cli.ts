@@ -200,7 +200,7 @@ function resolveInput(
     log("    DATABASE_URL=postgres://localhost/myapp");
     log("    NEXTAUTH_SECRET=changeme");
     log("");
-    log("  Or specify a file: npx env-typegen --input .env.local");
+    log("  Or specify a file: npx @xlameiro/env-typegen --input .env.local");
     process.exit(1);
   }
 
@@ -240,7 +240,7 @@ async function runSyncCheck(options: RunGenerateOptions, outputPath: string): Pr
   } catch {
     error(`${path.relative(process.cwd(), outputPath)} does not exist yet.`);
     log("");
-    log("  Fix: run npx env-typegen to generate it.");
+    log("  Fix: run npx @xlameiro/env-typegen to generate it.");
     process.exit(1);
     return; // unreachable — process.exit is stubbed in tests
   }
@@ -270,7 +270,7 @@ async function runSyncCheck(options: RunGenerateOptions, outputPath: string): Pr
     `${path.relative(process.cwd(), outputPath)} is out of sync with ${path.relative(process.cwd(), inputDisplay)}.`,
   );
   log("");
-  log("  Fix: run npx env-typegen to regenerate.");
+  log("  Fix: run npx @xlameiro/env-typegen to regenerate.");
   process.exit(1);
 }
 
