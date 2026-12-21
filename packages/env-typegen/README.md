@@ -14,7 +14,7 @@ npm add -D @xlameiro/env-typegen
 ## Run
 
 ```bash
-npx env-typegen
+npx @xlameiro/env-typegen
 ```
 
 That's it. It finds `.env.example` and writes `src/env.ts`.
@@ -56,7 +56,7 @@ Add to your GitHub Actions workflow:
 
 ```yaml
 - name: Check env types are up to date
-  run: npx env-typegen --check
+  run: npx @xlameiro/env-typegen --check
 ```
 
 Exits `1` if `src/env.ts` is out of sync with `.env.example`. Fails the build before deploy.
@@ -66,7 +66,7 @@ Exits `1` if `src/env.ts` is out of sync with `.env.example`. Fails the build be
 Existing project? Don't want to change imports?
 
 ```bash
-npx env-typegen --mode augment
+npx @xlameiro/env-typegen --mode augment
 ```
 
 Writes `env.d.ts` — a global `NodeJS.ProcessEnv` augmentation. `process.env.DATABASE_URL` stays
@@ -80,7 +80,7 @@ but is now typed `string`. Nothing else changes.
 app needs, with placeholder values (not real secrets).
 
 **Can I use it with existing validation (Zod, t3-env)?**
-Yes — run `npx env-typegen -f zod` or `npx env-typegen -f t3` to generate a
+Yes — run `npx @xlameiro/env-typegen -f zod` or `npx @xlameiro/env-typegen -f t3` to generate a
 Zod schema or `@t3-oss/env-nextjs` config scaffold instead.
 
 ## What this package does
@@ -106,16 +106,16 @@ npm install --save-dev @xlameiro/env-typegen
 
 ```bash
 # Default CLI behavior (auto-detect .env.example, generate TypeScript output to src/env.ts)
-npx env-typegen
+npx @xlameiro/env-typegen
 
 # Custom output path with explicit format
-npx env-typegen --input .env.example --output src/env.generated.ts --format ts
+npx @xlameiro/env-typegen --input .env.example --output src/env.generated.ts --format ts
 
 # Generate only Zod schema
-npx env-typegen -i .env.example -o src/env.schema.ts -f zod
+npx @xlameiro/env-typegen -i .env.example -o src/env.schema.ts -f zod
 
 # Watch mode (custom output path)
-npx env-typegen -i .env.example -o src/env.generated.ts -f ts --watch
+npx @xlameiro/env-typegen -i .env.example -o src/env.generated.ts -f ts --watch
 ```
 
 ## Generator formats
@@ -133,38 +133,38 @@ backward-compatible alias.
 Multiple outputs in one run:
 
 ```bash
-npx env-typegen -i .env.example -o src/env.ts -f typescript -f zod -f declaration
+npx @xlameiro/env-typegen -i .env.example -o src/env.ts -f typescript -f zod -f declaration
 ```
 
 ## Validation and governance commands
 
 ```bash
 # Validate one source
-npx env-typegen check --env .env --contract env.contract.mjs
+npx @xlameiro/env-typegen check --env .env --contract env.contract.mjs
 
 # Compare drift across sources
-npx env-typegen diff --targets .env,.env.production --contract env.contract.mjs
+npx @xlameiro/env-typegen diff --targets .env,.env.production --contract env.contract.mjs
 
 # Aggregated diagnostics
-npx env-typegen doctor --env .env --targets .env,.env.production --contract env.contract.mjs
+npx @xlameiro/env-typegen doctor --env .env --targets .env,.env.production --contract env.contract.mjs
 
 # Read-only provider sync
-npx env-typegen pull vercel --env preview
+npx @xlameiro/env-typegen pull vercel --env preview
 
 # CI governance gate (fails on warnings and errors)
-npx env-typegen verify --env .env --targets .env,.env.production --contract env.contract.mjs
+npx @xlameiro/env-typegen verify --env .env --targets .env,.env.production --contract env.contract.mjs
 
 # Controlled apply (dry-run default)
-npx env-typegen sync-apply vercel --env-file .env --config env-typegen.config.mjs --json
+npx @xlameiro/env-typegen sync-apply vercel --env-file .env --config env-typegen.config.mjs --json
 
 # Controlled apply (write mode with explicit guards)
-npx env-typegen sync-apply vercel \
+npx @xlameiro/env-typegen sync-apply vercel \
   --env production \
   --env-file .env \
   --config env-typegen.config.mjs \
   --apply \
   --preflight-file reports/preflight.json \
-  --confirmation-token "$(npx env-typegen confirmation-token vercel --env production --env-file .env --config env-typegen.config.mjs)" \
+  --confirmation-token "$(npx @xlameiro/env-typegen confirmation-token vercel --env production --env-file .env --config env-typegen.config.mjs)" \
   --protected-branch \
   --json
 ```
@@ -183,7 +183,7 @@ Recommended CI policy:
 JSON output for CI:
 
 ```bash
-npx env-typegen verify --env .env --json=pretty --output-file reports/env-verify.json
+npx @xlameiro/env-typegen verify --env .env --json=pretty --output-file reports/env-verify.json
 ```
 
 Apply smoke check:
@@ -221,9 +221,9 @@ Strict mode is enabled by default. Use `--no-strict` to downgrade undeclared var
 Validation commands can include cloud snapshot sources:
 
 ```bash
-npx env-typegen check --cloud-provider vercel --cloud-file vercel-env.json --contract env.contract.mjs
-npx env-typegen diff --cloud-provider cloudflare --cloud-file cloudflare-env.json --contract env.contract.mjs
-npx env-typegen doctor --cloud-provider aws --cloud-file aws-env.json --contract env.contract.mjs
+npx @xlameiro/env-typegen check --cloud-provider vercel --cloud-file vercel-env.json --contract env.contract.mjs
+npx @xlameiro/env-typegen diff --cloud-provider cloudflare --cloud-file cloudflare-env.json --contract env.contract.mjs
+npx @xlameiro/env-typegen doctor --cloud-provider aws --cloud-file aws-env.json --contract env.contract.mjs
 ```
 
 Supported providers: `vercel`, `cloudflare`, `aws`.

@@ -47,17 +47,17 @@ That creates drift, hidden deploy risk, and repetitive maintenance.
 pnpm add -D @xlameiro/env-typegen
 
 # Default CLI behavior: auto-detect .env.example and write TypeScript output to src/env.ts
-npx env-typegen
+npx @xlameiro/env-typegen
 
 # Custom output path + multiple formats
 # (use --format; --generator remains a backward-compatible alias)
-npx env-typegen -i .env.example -o src/env.generated.ts -f ts -f zod -f t3 -f declaration
+npx @xlameiro/env-typegen -i .env.example -o src/env.generated.ts -f ts -f zod -f t3 -f declaration
 
 # Validate one env source against a contract
-npx env-typegen check --env .env --contract env.contract.mjs
+npx @xlameiro/env-typegen check --env .env --contract env.contract.mjs
 
 # CI gate (fails on warnings or errors)
-npx env-typegen verify --env .env --contract env.contract.mjs
+npx @xlameiro/env-typegen verify --env .env --contract env.contract.mjs
 ```
 
 ## Quick adoption path
@@ -71,28 +71,28 @@ Use `--format` as the preferred generator flag in scripts and docs. Keep `--gene
 backward compatibility with existing automation.
 
 ```bash
-npx env-typegen -i .env.example -o src/env.generated.ts -f ts -f zod
-npx env-typegen check --env .env --contract env.contract.mjs --json --output-file reports/env-check.json
-npx env-typegen verify --env .env --contract env.contract.mjs --json=pretty --output-file reports/env-verify.json
+npx @xlameiro/env-typegen -i .env.example -o src/env.generated.ts -f ts -f zod
+npx @xlameiro/env-typegen check --env .env --contract env.contract.mjs --json --output-file reports/env-check.json
+npx @xlameiro/env-typegen verify --env .env --contract env.contract.mjs --json=pretty --output-file reports/env-verify.json
 ```
 
 ## Governance workflow commands
 
 ```bash
 # Pull provider values (requires provider config)
-npx env-typegen pull vercel --env preview
+npx @xlameiro/env-typegen pull vercel --env preview
 
 # Compare drift across environments
-npx env-typegen diff --targets .env,.env.production --contract env.contract.mjs
+npx @xlameiro/env-typegen diff --targets .env,.env.production --contract env.contract.mjs
 
 # Aggregated diagnostics
-npx env-typegen doctor --env .env --targets .env,.env.production --contract env.contract.mjs
+npx @xlameiro/env-typegen doctor --env .env --targets .env,.env.production --contract env.contract.mjs
 
 # Deterministic CI gate
-npx env-typegen verify --env .env --targets .env,.env.production --contract env.contract.mjs
+npx @xlameiro/env-typegen verify --env .env --targets .env,.env.production --contract env.contract.mjs
 
 # CI-friendly JSON output
-npx env-typegen verify --env .env --json=pretty --output-file reports/env-verify.json
+npx @xlameiro/env-typegen verify --env .env --json=pretty --output-file reports/env-verify.json
 ```
 
 `pull` is read-only by design in v1. It never writes provider values back to remote systems.
