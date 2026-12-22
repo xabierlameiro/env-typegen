@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.3.1](https://github.com/xabierlameiro/env-typegen/compare/@xlameiro/env-typegen@0.3.0...@xlameiro/env-typegen@0.3.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **generator:** escape comment terminators in JSDoc descriptions ([#135](https://github.com/xabierlameiro/env-typegen/issues/135)) ([98daed2](https://github.com/xabierlameiro/env-typegen/commit/98daed29462d615dc306945c90cb7cce0deaebb5))
+* make `--check` work with several formats, several inputs and `--mode augment`, without writing files ([eda914b](https://github.com/xabierlameiro/env-typegen/commit/eda914bec0c147d5ea4106a4c3f0599707e6e58b))
+* read `DEBUG=false` as `false` in the zod and t3 output, where it was `true`, and reject texts that are not booleans ([eda914b](https://github.com/xabierlameiro/env-typegen/commit/eda914bec0c147d5ea4106a4c3f0599707e6e58b))
+* read env files the way Node does in every command, and warn about ignored lines and annotations ([eda914b](https://github.com/xabierlameiro/env-typegen/commit/eda914bec0c147d5ea4106a4c3f0599707e6e58b))
+* require `@t3-oss/env-nextjs` 0.13 or later for the t3 output, the first version that supports Zod 4 ([eda914b](https://github.com/xabierlameiro/env-typegen/commit/eda914bec0c147d5ea4106a4c3f0599707e6e58b))
+* treat an empty value as missing and apply the declared enum, range and type of each variable in zod and t3 ([eda914b](https://github.com/xabierlameiro/env-typegen/commit/eda914bec0c147d5ea4106a4c3f0599707e6e58b))
+* type `process.env` in the whole project with the `ts` output ([eda914b](https://github.com/xabierlameiro/env-typegen/commit/eda914bec0c147d5ea4106a4c3f0599707e6e58b))
+* use the scoped package name with npx ([#153](https://github.com/xabierlameiro/env-typegen/issues/153)) ([5c1453b](https://github.com/xabierlameiro/env-typegen/commit/5c1453b46a74c694004e0d40c13df35a18b5f5dc))
+* write nothing when one of the inputs fails, and give the same output for the same input ([eda914b](https://github.com/xabierlameiro/env-typegen/commit/eda914bec0c147d5ea4106a4c3f0599707e6e58b))
+
 ## 0.3.0
 
 ### Minor Changes
