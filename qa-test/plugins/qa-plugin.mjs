@@ -1,8 +1,8 @@
-/** @type {import('@xlameiro/env-typegen').EnvTypegenPlugin} */
+/** @type {import('dotenv-codegen').EnvTypegenPlugin} */
 const plugin = {
   transformSource(input) {
     const nextValues = { ...input.values };
-    if (typeof nextValues.LOG_LEVEL === 'string') {
+    if (typeof nextValues.LOG_LEVEL === "string") {
       nextValues.LOG_LEVEL = nextValues.LOG_LEVEL.trim();
     }
     return nextValues;

@@ -170,14 +170,14 @@ describe("JSON reports", () => {
         },
         { path: "src/env.zod.ts", status: "missing", added: [], removed: [], changed: [] },
       ],
-      fix: "npx @xlameiro/env-typegen -f ts -f zod",
+      fix: "npx dotenv-codegen -f ts -f zod",
     });
     expect(JSON.parse(await readFile(path.join(dir, "out/sync.json"), "utf8"))).toEqual(report);
   });
 
   it("should give a command that can be run when a value starts with a dash", async () => {
     const { stdout } = await run("--check", "--output=-env.ts");
-    expect(stdout).toContain("Fix: npx @xlameiro/env-typegen --output=-env.ts");
+    expect(stdout).toContain("Fix: npx dotenv-codegen --output=-env.ts");
   });
 
   it("should say where a variable is set", async () => {

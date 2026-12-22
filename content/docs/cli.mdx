@@ -25,7 +25,7 @@ stderr, so you can redirect or parse stdout safely.
 
 `--json` works in `check`, `diff` and `generate --check`. The output follows
 [`report.v1.json`](https://github.com/xabierlameiro/env-typegen/blob/main/packages/env-typegen/schemas/report.v1.json),
-which is also in the package as `@xlameiro/env-typegen/schemas/report.v1.json`. `status` is `ok`, `fail`
+which is also in the package as `dotenv-codegen/schemas/report.v1.json`. `status` is `ok`, `fail`
 when there are errors, or `error` when the command could not finish.
 
 ```json
@@ -41,8 +41,8 @@ when there are errors, or `error` when the command could not finish.
 `--reporter github` shows each problem as an annotation, in its file and line when they are known:
 
 ```yaml
-- run: npx @xlameiro/env-typegen check --env .env.staging --reporter github
-- run: npx @xlameiro/env-typegen --check --reporter github
+- run: npx dotenv-codegen check --env .env.staging --reporter github
+- run: npx dotenv-codegen --check --reporter github
 ```
 
 ## Commands

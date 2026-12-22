@@ -15,7 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const TARBALLS = path.join(ROOT, "node_modules/.package-test");
-const INSTALLED = "node_modules/@xlameiro/env-typegen";
+const INSTALLED = "node_modules/dotenv-codegen";
 
 /** An empty project with the file that npm would publish. */
 let dir: string;
@@ -78,7 +78,7 @@ describe("published package", () => {
     for (const name of ["LICENSE", "THIRD_PARTY_LICENSES", "MIGRATION.md", "README.md"]) {
       expect(files).toContain(name);
     }
-    const schema = run(`node -p "require('@xlameiro/env-typegen/schemas/report.v1.json').title"`);
+    const schema = run(`node -p "require('dotenv-codegen/schemas/report.v1.json').title"`);
     expect(schema).toMatchObject({ status: 0, stdout: "env-typegen report\n" });
   });
 
@@ -97,8 +97,8 @@ describe("published package", () => {
   });
 
   it("should load with import and with require", () => {
-    write("load.mjs", 'import { defineConfig } from "@xlameiro/env-typegen"; defineConfig({});');
-    write("load.cjs", 'require("@xlameiro/env-typegen").defineConfig({});');
+    write("load.mjs", 'import { defineConfig } from "dotenv-codegen"; defineConfig({});');
+    write("load.cjs", 'require("dotenv-codegen").defineConfig({});');
     expect(run("node load.mjs")).toMatchObject({ status: 0 });
     expect(run("node load.cjs")).toMatchObject({ status: 0 });
   });
@@ -110,7 +110,7 @@ describe("published package", () => {
       write(`${type}/package.json`, JSON.stringify({ type }));
       write(
         `${type}/use.ts`,
-        'import { defineConfig, type EnvContract } from "@xlameiro/env-typegen";\n' +
+        'import { defineConfig, type EnvContract } from "dotenv-codegen";\n' +
           'export const config = defineConfig({ generators: ["zod"] });\n' +
           "export const contract: EnvContract = { vars: [] };\n",
       );

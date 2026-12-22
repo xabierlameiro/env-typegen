@@ -7,7 +7,24 @@ of it. What stays is generation, `check` and `diff`, which now share one contrac
 
 Versions before 0.4.0 can print secrets in plain text with `sync-preview --json` and
 `sync-apply --json`, and plan the deletion of every remote variable when the local file is missing.
-Stop using those commands even if you do not upgrade yet.
+Stop using those commands, even with a copy that is already installed.
+
+### Package name
+
+The package is now `dotenv-codegen`. `@xlameiro/env-typegen` is removed from npm once 0.4.0 is out, so
+installing it fails. The command is still `env-typegen`, and the configuration and contract files
+keep their names.
+
+```bash
+npm uninstall @xlameiro/env-typegen
+```
+
+```bash
+npm install -D dotenv-codegen
+```
+
+Replace the name in the `import` of your configuration, contract and plugins, and in every
+`npx @xlameiro/env-typegen` of your scripts and CI.
 
 ### Commands
 
@@ -24,11 +41,11 @@ Stop using those commands even if you do not upgrade yet.
 In CI, replace `verify` with both commands:
 
 ```bash
-npx @xlameiro/env-typegen check --env .env --contract env.contract.mjs
+npx dotenv-codegen check --env .env --contract env.contract.mjs
 ```
 
 ```bash
-npx @xlameiro/env-typegen diff --targets .env,.env.production --contract env.contract.mjs
+npx dotenv-codegen diff --targets .env,.env.production --contract env.contract.mjs
 ```
 
 `verify` also failed on warnings. Add `--max-warnings 0` to both for the same result.
@@ -62,7 +79,7 @@ export default {
 
 ```js
 // After
-import { defineContract } from "@xlameiro/env-typegen";
+import { defineContract } from "dotenv-codegen";
 
 export default defineContract({
   vars: [

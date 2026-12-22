@@ -22,7 +22,7 @@ Both exit with code `1` when they find an error, so either can block a merge.
 Write it in `env.contract.mjs` or `env.contract.ts`. Use `defineContract` for IDE autocompletion and compile-time shape validation:
 
 ```typescript
-import { defineContract } from "@xlameiro/env-typegen";
+import { defineContract } from "dotenv-codegen";
 
 export default defineContract({
   vars: [

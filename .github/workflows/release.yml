@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Tag to publish, for example @xlameiro/env-typegen@0.3.1
+        description: Tag to publish, for example dotenv-codegen@0.3.1
         required: true
 
 # Each job asks for what it needs.
@@ -98,7 +98,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      BRANCH: release-please--branches--main--components--@xlameiro/env-typegen
+      BRANCH: release-please--branches--main--components--dotenv-codegen
     steps:
       - name: Update the release pull request and run CI on it
         run: |

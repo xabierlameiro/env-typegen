@@ -1,7 +1,7 @@
 ## Programmatic API
 
 ```typescript
-import { generateZodSchema, parseEnvFile } from "@xlameiro/env-typegen";
+import { generateZodSchema, parseEnvFile } from "dotenv-codegen";
 
 const schema = generateZodSchema(parseEnvFile(".env.example"));
 ```

@@ -3,7 +3,7 @@
 Create `env-typegen.config.mjs`:
 
 ```typescript
-import { defineConfig } from "@xlameiro/env-typegen";
+import { defineConfig } from "dotenv-codegen";
 
 export default defineConfig({
   input: ".env.example",

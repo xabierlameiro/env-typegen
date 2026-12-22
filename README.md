@@ -5,8 +5,8 @@ environment drifts from it.
 
 > If this project helps your team prevent config drift, consider starring the repository.
 
-[![npm version](https://img.shields.io/npm/v/@xlameiro/env-typegen)](https://www.npmjs.com/package/@xlameiro/env-typegen)
-[![npm downloads](https://img.shields.io/npm/dm/@xlameiro/env-typegen)](https://www.npmjs.com/package/@xlameiro/env-typegen)
+[![npm version](https://img.shields.io/npm/v/dotenv-codegen)](https://www.npmjs.com/package/dotenv-codegen)
+[![npm downloads](https://img.shields.io/npm/dm/dotenv-codegen)](https://www.npmjs.com/package/dotenv-codegen)
 [![CI](https://github.com/xabierlameiro/env-typegen/actions/workflows/ci.yml/badge.svg)](https://github.com/xabierlameiro/env-typegen/actions/workflows/ci.yml)
 [![GitHub stars](https://img.shields.io/github/stars/xabierlameiro/env-typegen?style=social)](https://github.com/xabierlameiro/env-typegen/stargazers)
 [![Maintainer](https://img.shields.io/badge/maintainer-xabierlameiro-0ea5e9)](https://github.com/xabierlameiro)
@@ -41,20 +41,20 @@ That creates drift, hidden deploy risk, and repetitive maintenance.
 
 ```bash
 # Install as a dev dependency
-pnpm add -D @xlameiro/env-typegen
+pnpm add -D dotenv-codegen
 
 # Default CLI behavior: auto-detect .env.example and write TypeScript output to src/env.ts
-npx @xlameiro/env-typegen
+npx dotenv-codegen
 
 # Custom output path + multiple formats
 # (use --format; --generator remains a backward-compatible alias)
-npx @xlameiro/env-typegen -i .env.example -o src/env.generated.ts -f ts -f zod -f t3 -f declaration
+npx dotenv-codegen -i .env.example -o src/env.generated.ts -f ts -f zod -f t3 -f declaration
 
 # Validate one env source against a contract
-npx @xlameiro/env-typegen check --env .env --contract env.contract.mjs
+npx dotenv-codegen check --env .env --contract env.contract.mjs
 
 # Compare two environments
-npx @xlameiro/env-typegen diff --targets .env,.env.production --contract env.contract.mjs
+npx dotenv-codegen diff --targets .env,.env.production --contract env.contract.mjs
 ```
 
 ## Quick adoption path
@@ -67,8 +67,8 @@ Use `--format` as the preferred generator flag in scripts and docs. Keep `--gene
 backward compatibility with existing automation.
 
 ```bash
-npx @xlameiro/env-typegen -i .env.example -o src/env.generated.ts -f ts -f zod
-npx @xlameiro/env-typegen check --env .env --contract env.contract.mjs --json --output-file reports/env-check.json
+npx dotenv-codegen -i .env.example -o src/env.generated.ts -f ts -f zod
+npx dotenv-codegen check --env .env --contract env.contract.mjs --json --output-file reports/env-check.json
 ```
 
 ## Common use cases

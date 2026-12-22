@@ -1,9 +1,10 @@
 {
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "5439e2736c0074843b4aad69799fecee315924fd",
   "packages": {
     "packages/env-typegen": {
       "release-type": "node",
-      "component": "@xlameiro/env-typegen",
+      "component": "dotenv-codegen",
       "tag-separator": "@",
       "include-v-in-tag": false,
       "changelog-path": "CHANGELOG.md",
