@@ -7,12 +7,13 @@ of it. What stays is generation, `check` and `diff`, which now share one contrac
 
 Versions before 0.4.0 can print secrets in plain text with `sync-preview --json` and
 `sync-apply --json`, and plan the deletion of every remote variable when the local file is missing.
-Stop using those commands even if you do not upgrade yet.
+Stop using those commands, even with a copy that is already installed.
 
 ### Package name
 
-The package is now `dotenv-typegen`. `@xlameiro/env-typegen` gets no more versions. The command is still
-`env-typegen`, and the configuration and contract files keep their names.
+The package is now `dotenv-typegen`. `@xlameiro/env-typegen` is removed from npm once 0.4.0 is out, so
+installing it fails. The command is still `env-typegen`, and the configuration and contract files
+keep their names.
 
 ```bash
 npm uninstall @xlameiro/env-typegen
