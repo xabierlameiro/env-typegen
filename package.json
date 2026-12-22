@@ -25,7 +25,7 @@
     "analyze": "ANALYZE=true SKIP_ENV_VALIDATION=true next build",
     "knip": "knip",
     "prepare": "husky",
-    "release": "pnpm --filter dotenv-typegen release",
+    "release": "pnpm --filter dotenv-codegen release",
     "vercel": "npx vercel --prod",
     "vercel:preview": "npx vercel"
   },
@@ -68,7 +68,7 @@
     "@t3-oss/env-nextjs": "^0.13.11",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "dotenv-typegen": "workspace:*",
+    "dotenv-codegen": "workspace:*",
     "fumadocs-core": "^16.20.6",
     "fumadocs-mdx": "^15.6.6",
     "fumadocs-ui": "^16.20.6",

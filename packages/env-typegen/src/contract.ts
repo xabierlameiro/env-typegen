@@ -47,7 +47,7 @@ type LocateOptions = {
  * @example
  * ```ts
  * // env.contract.mjs
- * import { defineContract } from "dotenv-typegen";
+ * import { defineContract } from "dotenv-codegen";
  *
  * export default defineContract({
  *   vars: [
@@ -111,7 +111,7 @@ export function locateContract(options: LocateOptions): ContractSource[] {
       "    DATABASE_URL=postgres://localhost/myapp",
       "    NEXTAUTH_SECRET=changeme",
       "",
-      "  Or specify a file: npx dotenv-typegen --input .env.local",
+      "  Or specify a file: npx dotenv-codegen --input .env.local",
     ].join("\n"),
   );
 }

@@ -3,7 +3,7 @@
 ### Installation
 
 ```bash
-pnpm add -D dotenv-typegen
+pnpm add -D dotenv-codegen
 ```
 
 ### Basic usage

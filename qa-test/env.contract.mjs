@@ -1,4 +1,4 @@
-import { defineContract } from "dotenv-typegen";
+import { defineContract } from "dotenv-codegen";
 
 export default defineContract({
   vars: [

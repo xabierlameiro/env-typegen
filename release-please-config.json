@@ -4,7 +4,7 @@
   "packages": {
     "packages/env-typegen": {
       "release-type": "node",
-      "component": "dotenv-typegen",
+      "component": "dotenv-codegen",
       "tag-separator": "@",
       "include-v-in-tag": false,
       "changelog-path": "CHANGELOG.md",

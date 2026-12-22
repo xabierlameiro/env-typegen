@@ -6,7 +6,7 @@ This repository is a pnpm workspace with two parts:
 
 | Path                    | What it is                                       |
 | ----------------------- | ------------------------------------------------ |
-| `packages/env-typegen/` | The published npm package `dotenv-typegen` (CLI) |
+| `packages/env-typegen/` | The published npm package `dotenv-codegen` (CLI) |
 | `/` (root)              | The documentation site (Next.js + Fumadocs)      |
 
 Most contributions touch the package. Its guide, with conventions, tests and the release
@@ -27,10 +27,10 @@ pnpm install
 For changes to the package:
 
 ```bash
-pnpm --filter dotenv-typegen lint
-pnpm --filter dotenv-typegen type-check
-pnpm --filter dotenv-typegen test
-pnpm --filter dotenv-typegen build
+pnpm --filter dotenv-codegen lint
+pnpm --filter dotenv-codegen type-check
+pnpm --filter dotenv-codegen test
+pnpm --filter dotenv-codegen build
 ```
 
 For changes to the docs site:

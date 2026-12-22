@@ -1,4 +1,4 @@
-/** @type {import('dotenv-typegen').EnvTypegenPlugin} */
+/** @type {import('dotenv-codegen').EnvTypegenPlugin} */
 const plugin = {
   transformSource(input) {
     const nextValues = { ...input.values };

@@ -5,7 +5,7 @@
  *
  * @example
  * ```ts
- * import { generateTypeScriptTypes, parseEnvFile } from "dotenv-typegen";
+ * import { generateTypeScriptTypes, parseEnvFile } from "dotenv-codegen";
  *
  * console.log(generateTypeScriptTypes(parseEnvFile(".env.example")));
  * ```

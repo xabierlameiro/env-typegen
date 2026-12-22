@@ -137,19 +137,19 @@ jobs:
 
       - name: Lint env-typegen
         if: runner.os == 'Linux'
-        run: pnpm --filter dotenv-typegen lint
+        run: pnpm --filter dotenv-codegen lint
 
       - name: Type-check env-typegen
         if: runner.os == 'Linux'
-        run: pnpm --filter dotenv-typegen type-check
+        run: pnpm --filter dotenv-codegen type-check
 
       - name: Test env-typegen with coverage
         # Builds first. tests/package.test.ts installs what npm would publish in an empty project.
-        run: pnpm --filter dotenv-typegen test:coverage
+        run: pnpm --filter dotenv-codegen test:coverage
 
       - name: Check the exports and types of the package
         if: runner.os == 'Linux'
-        run: pnpm --filter dotenv-typegen check:package
+        run: pnpm --filter dotenv-codegen check:package
 
       - name: Upload coverage to Codecov
         if: runner.os == 'Linux'
@@ -201,7 +201,7 @@ jobs:
       - name: Compile and run the generated output
         run: |
           COMPILE_TOOLCHAIN_DIR="$RUNNER_TEMP/toolchain" \
-            pnpm --filter dotenv-typegen exec vitest run tests/generators/compiled-output.test.ts
+            pnpm --filter dotenv-codegen exec vitest run tests/generators/compiled-output.test.ts
 
   e2e:
     name: E2E Tests

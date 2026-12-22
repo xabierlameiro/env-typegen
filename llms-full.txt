@@ -106,7 +106,7 @@ env-typegen check --cloud-provider aws --cloud-file aws-env.json --contract env.
 
 ## Programmatic API map
 
-Import from `dotenv-typegen`:
+Import from `dotenv-codegen`:
 
 - Parsing/inference:
   - `parseEnvFile`

@@ -1,5 +1,5 @@
 {
-  "name": "dotenv-typegen",
+  "name": "dotenv-codegen",
   "version": "0.3.1",
   "description": "Stop using process.env wrong. Zero-config TypeScript types from .env.example.",
   "keywords": [

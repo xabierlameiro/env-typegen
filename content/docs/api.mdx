@@ -6,7 +6,7 @@ description: Parse env files, infer types and generate TypeScript, Zod and t3-en
 Use the API when a script needs the result in memory or has to build the input itself. For anything
 else, the [CLI](/docs/configuration) does the same with less code.
 
-This page lists every export of `dotenv-typegen`.
+This page lists every export of `dotenv-codegen`.
 
 ## Generate files
 
@@ -15,7 +15,7 @@ This page lists every export of `dotenv-typegen`.
 Reads the contract, runs the generators and writes the files, like `env-typegen generate`.
 
 ```typescript
-import { runGenerate } from "dotenv-typegen";
+import { runGenerate } from "dotenv-codegen";
 
 await runGenerate({
   input: ".env.example",
@@ -204,7 +204,7 @@ const code = generateDeclaration(parsed);
 Returns the object it receives. It gives you types and completion in `env-typegen.config.mjs`.
 
 ```typescript
-import { defineConfig } from "dotenv-typegen";
+import { defineConfig } from "dotenv-codegen";
 
 export default defineConfig({ input: ".env.example", generators: ["zod"] });
 ```
@@ -269,7 +269,7 @@ Validates values against a contract and returns the same report as `check --json
 files or end the process, and only throws when the contract is not valid.
 
 ```typescript
-import { validateEnv } from "dotenv-typegen";
+import { validateEnv } from "dotenv-codegen";
 import contract from "./env.contract.mjs";
 
 const report = validateEnv(contract, process.env);

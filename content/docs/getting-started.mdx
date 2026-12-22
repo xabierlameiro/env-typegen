@@ -6,7 +6,7 @@ description: Install env-typegen, generate typed outputs in minutes, then check 
 ## Installation
 
 ```bash
-pnpm add -D dotenv-typegen
+pnpm add -D dotenv-codegen
 ```
 
 ## 1) Generate your first typed output
@@ -52,7 +52,7 @@ Your `.env.example` already works as one. For defaults, or to keep the rules out
 `env.contract.mjs` in your project root. `generate`, `check` and `diff` then use it instead:
 
 ```typescript
-import { defineContract } from "dotenv-typegen";
+import { defineContract } from "dotenv-codegen";
 
 export default defineContract({
   vars: [
