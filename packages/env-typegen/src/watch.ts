@@ -5,6 +5,7 @@ import { type FSWatcher, watch } from "chokidar";
 import type { RunGenerateOptions } from "./pipeline.js";
 import { runGenerate } from "./pipeline.js";
 import { error, log } from "./utils/logger.js";
+import { relativePath } from "./utils/relative-path.js";
 
 type WatchOptions = {
   runOptions: RunGenerateOptions;
@@ -67,7 +68,7 @@ export async function startWatch(options: WatchOptions): Promise<() => Promise<v
   const handleChanges = async (): Promise<void> => {
     const files = [...changed];
     changed.clear();
-    log(`${files.map((file) => path.relative(current.cwd ?? "", file)).join(", ")} changed.`);
+    log(`${files.map((file) => relativePath(current.cwd ?? "", file)).join(", ")} changed.`);
     if (files.some((file) => configPaths.includes(file))) {
       try {
         current = await options.reload();
@@ -92,7 +93,7 @@ export async function startWatch(options: WatchOptions): Promise<() => Promise<v
 
   let watcher = await watchFiles([...listSources(current), ...configPaths], schedule);
   await generate();
-  const names = listSources(current).map((file) => path.relative(current.cwd ?? "", file));
+  const names = listSources(current).map((file) => relativePath(current.cwd ?? "", file));
   log(`Watching ${names.join(", ")} for changes...`);
 
   return async () => {

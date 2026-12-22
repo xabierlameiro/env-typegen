@@ -1,8 +1,7 @@
-import path from "node:path";
-
 import { type Annotation, emitReport, type OutputOptions } from "./output.js";
 import type { PlannedOutput } from "./pipeline.js";
 import { hasSameContent, readIfExists } from "./utils/file.js";
+import { relativePath } from "./utils/relative-path.js";
 
 /** A property at the start of a line: `KEY:`, `readonly KEY?:`, `"my-key":` or `['key']:`. */
 const PROPERTY_RE = /^(\s+)(?:readonly )?(?:(\w+)|\[?["']([^"']+)["']\]?)\??:/;
@@ -83,7 +82,7 @@ function describeDifference({ added, removed, changed }: Difference): string[] {
 }
 
 async function compareOutput(output: PlannedOutput, cwd: string): Promise<SyncedFile> {
-  const displayPath = path.relative(cwd, output.path).replaceAll("\\", "/");
+  const displayPath = relativePath(cwd, output.path);
   const onDisk = await readIfExists(output.path);
   if (onDisk === undefined) return { path: displayPath, status: "missing", ...NO_DIFFERENCE };
   if (hasSameContent(output.content, onDisk)) {

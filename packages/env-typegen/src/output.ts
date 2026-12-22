@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { JsonMode } from "./commands.js";
+import { relativePath } from "./utils/relative-path.js";
 
 export type Reporter = "text" | "github";
 
@@ -59,7 +60,7 @@ export function toWorkflowCommand(annotation: Annotation, cwd: string): string {
   const root = process.env.GITHUB_WORKSPACE ?? cwd;
   const properties = {
     ...(file !== undefined && {
-      file: path.relative(root, path.resolve(cwd, file)).replaceAll("\\", "/"),
+      file: relativePath(root, path.resolve(cwd, file)),
     }),
     ...(line !== undefined && { line: String(line) }),
     title,

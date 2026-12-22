@@ -17,6 +17,7 @@ import type { EnvContract } from "./schema/schema-model.js";
 import { writeOutput } from "./utils/file.js";
 import { formatOutput } from "./utils/format.js";
 import { success } from "./utils/logger.js";
+import { relativePath } from "./utils/relative-path.js";
 
 /** Options accepted by the runGenerate pipeline. */
 export type RunGenerateOptions = {
@@ -157,7 +158,7 @@ function reportOrigin(
   { cwd = process.cwd() }: RunGenerateOptions,
 ): void {
   const count = `${vars.length} variable${vars.length === 1 ? "" : "s"}`;
-  success(`Found ${path.relative(cwd, source.path)} (${count})`);
+  success(`Found ${relativePath(cwd, source.path)} (${count})`);
 }
 
 /**
