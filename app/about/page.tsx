@@ -3,9 +3,9 @@ import { APP_NAME } from "@/lib/constants";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Why env-typegen exists and who it helps",
+  title: "Why dotenv-codegen exists and who it helps",
   description:
-    "Understand the goals behind env-typegen, the teams it serves, and the workflow it enables for typed environment contracts, validation, and CI checks.",
+    "Understand the goals behind dotenv-codegen, the teams it serves, and the workflow it enables for typed environment contracts, validation, and CI checks.",
 };
 
 export default function AboutPage() {
@@ -17,7 +17,7 @@ export default function AboutPage() {
         className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-6 py-14 sm:px-10"
       >
         <h1 className="text-3xl font-semibold tracking-tight">
-          About env-typegen
+          About dotenv-codegen
         </h1>
         <p className="text-sm leading-7 text-muted-foreground">
           {APP_NAME} started from a common pain point in TypeScript projects:

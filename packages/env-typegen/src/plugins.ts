@@ -5,7 +5,7 @@ import type { EnvContract } from "./schema/schema-model.js";
 import { importModule } from "./utils/import-module.js";
 import type { ValidationReport } from "./validation/types.js";
 
-export type EnvTypegenPlugin = {
+export type DotenvCodegenPlugin = {
   name: string;
   transformContract?: (contract: EnvContract) => EnvContract;
   transformSource?: (input: {
@@ -15,7 +15,7 @@ export type EnvTypegenPlugin = {
   transformReport?: (report: ValidationReport) => ValidationReport;
 };
 
-export type PluginReference = string | EnvTypegenPlugin;
+export type PluginReference = string | DotenvCodegenPlugin;
 
 type LoadPluginsOptions = {
   pluginPaths: string[];
@@ -27,7 +27,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function isPlugin(value: unknown): value is EnvTypegenPlugin {
+function isPlugin(value: unknown): value is DotenvCodegenPlugin {
   if (!isRecord(value)) return false;
   if (typeof value.name !== "string") return false;
   if (value.transformContract !== undefined && typeof value.transformContract !== "function") {
@@ -42,7 +42,7 @@ function isPlugin(value: unknown): value is EnvTypegenPlugin {
   return true;
 }
 
-async function loadPluginFromPath(pluginPath: string, cwd: string): Promise<EnvTypegenPlugin> {
+async function loadPluginFromPath(pluginPath: string, cwd: string): Promise<DotenvCodegenPlugin> {
   const resolvedPath = path.resolve(cwd, pluginPath);
   if (!existsSync(resolvedPath)) {
     throw new Error(`Plugin not found: ${pluginPath}`);
@@ -60,9 +60,9 @@ async function loadPluginFromPath(pluginPath: string, cwd: string): Promise<EnvT
   );
 }
 
-export async function loadPlugins(options: LoadPluginsOptions): Promise<EnvTypegenPlugin[]> {
+export async function loadPlugins(options: LoadPluginsOptions): Promise<DotenvCodegenPlugin[]> {
   const cwd = options.cwd ?? process.cwd();
-  const plugins: EnvTypegenPlugin[] = [];
+  const plugins: DotenvCodegenPlugin[] = [];
 
   const references: PluginReference[] = [...(options.configPlugins ?? []), ...options.pluginPaths];
 
@@ -82,7 +82,7 @@ export async function loadPlugins(options: LoadPluginsOptions): Promise<EnvTypeg
 }
 
 /** Rejects what a plugin returned, for example a promise. Never shows it: it can hold secrets. */
-function assertResult(isValid: boolean, plugin: EnvTypegenPlugin, expected: string): void {
+function assertResult(isValid: boolean, plugin: DotenvCodegenPlugin, expected: string): void {
   if (isValid) return;
   throw new Error(`The plugin ${plugin.name} is not valid: ${expected}, without a promise.`);
 }
@@ -111,7 +111,7 @@ function isReport(value: unknown): value is ValidationReport {
 
 export function applyContractPlugins(
   contract: EnvContract,
-  plugins: readonly EnvTypegenPlugin[],
+  plugins: readonly DotenvCodegenPlugin[],
 ): EnvContract {
   let next = contract;
   for (const plugin of plugins) {
@@ -125,7 +125,7 @@ export function applyContractPlugins(
 
 export function applySourcePlugins(
   params: { environment: string; values: Record<string, string> },
-  plugins: readonly EnvTypegenPlugin[],
+  plugins: readonly DotenvCodegenPlugin[],
 ): Record<string, string> {
   let next = params.values;
   for (const plugin of plugins) {
@@ -142,7 +142,7 @@ export function applySourcePlugins(
 
 export function applyReportPlugins(
   report: ValidationReport,
-  plugins: readonly EnvTypegenPlugin[],
+  plugins: readonly DotenvCodegenPlugin[],
 ): ValidationReport {
   let next = report;
   for (const plugin of plugins) {

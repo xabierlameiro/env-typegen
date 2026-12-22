@@ -19,7 +19,7 @@ import { readEnvFile, writeOutput } from "../../src/utils/file.js";
 
 describe("readEnvFile", () => {
   it("should read a file and return its text content", async () => {
-    const tempDir = await mkdtemp(path.join(tmpdir(), "envtypegen-"));
+    const tempDir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-"));
     const filePath = path.join(tempDir, ".env.example");
     await writeFile(filePath, "KEY=value\nOTHER=123");
 
@@ -30,7 +30,7 @@ describe("readEnvFile", () => {
   });
 
   it("should handle files with unicode content", async () => {
-    const tempDir = await mkdtemp(path.join(tmpdir(), "envtypegen-"));
+    const tempDir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-"));
     const filePath = path.join(tempDir, ".env.example");
     await writeFile(filePath, "# Español — commentaire \nKEY=value", "utf8");
 
@@ -55,7 +55,7 @@ describe("readEnvFile", () => {
 
 describe("writeOutput", () => {
   it("should write content to a file", async () => {
-    const tempDir = await mkdtemp(path.join(tmpdir(), "envtypegen-"));
+    const tempDir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-"));
     const filePath = path.join(tempDir, "output.ts");
 
     await writeOutput(filePath, "export type Foo = string;");
@@ -66,7 +66,7 @@ describe("writeOutput", () => {
   });
 
   it("should create intermediate directories that do not exist", async () => {
-    const tempDir = await mkdtemp(path.join(tmpdir(), "envtypegen-"));
+    const tempDir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-"));
     const filePath = path.join(tempDir, "nested", "deep", "output.ts");
 
     await writeOutput(filePath, "// generated");
@@ -76,7 +76,7 @@ describe("writeOutput", () => {
   });
 
   it("should overwrite an existing file", async () => {
-    const tempDir = await mkdtemp(path.join(tmpdir(), "envtypegen-"));
+    const tempDir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-"));
     const filePath = path.join(tempDir, "output.ts");
 
     await writeOutput(filePath, "first content");
@@ -88,7 +88,7 @@ describe("writeOutput", () => {
   });
 
   it("should resolve relative paths against process.cwd()", async () => {
-    const tempDir = await mkdtemp(path.join(tmpdir(), "envtypegen-abs-"));
+    const tempDir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-abs-"));
     const absPath = path.join(tempDir, "out.ts");
 
     await writeOutput(absPath, "// abs");
@@ -98,7 +98,7 @@ describe("writeOutput", () => {
   });
 
   it("should not touch a file with the same content", async () => {
-    const tempDir = await mkdtemp(path.join(tmpdir(), "envtypegen-"));
+    const tempDir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-"));
     const filePath = path.join(tempDir, "output.ts");
     expect(await writeOutput(filePath, "a\nb\n")).toBe(true);
     await writeFile(filePath, "a\r\nb\r\n");
@@ -112,7 +112,7 @@ describe("writeOutput", () => {
   });
 
   it("should replace a file that another program is reading", async () => {
-    const tempDir = await mkdtemp(path.join(tmpdir(), "envtypegen-"));
+    const tempDir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-"));
     const filePath = path.join(tempDir, "output.ts");
     await writeFile(filePath, "previous");
 
@@ -127,7 +127,7 @@ describe("writeOutput", () => {
   });
 
   it("should allow several writes at the same time", async () => {
-    const tempDir = await mkdtemp(path.join(tmpdir(), "envtypegen-"));
+    const tempDir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-"));
     const filePath = path.join(tempDir, "output.ts");
     await Promise.all(["a", "b", "c"].map(async (content) => writeOutput(filePath, content)));
     expect(["a", "b", "c"]).toContain(await readFile(filePath, "utf8"));
@@ -136,7 +136,7 @@ describe("writeOutput", () => {
   });
 
   it.skipIf(process.platform === "win32")("should keep links and permissions", async () => {
-    const tempDir = await mkdtemp(path.join(tmpdir(), "envtypegen-"));
+    const tempDir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-"));
     const filePath = path.join(tempDir, "output.ts");
     const link = path.join(tempDir, "link.ts");
     await writeFile(filePath, "previous", "utf8");
@@ -154,7 +154,7 @@ describe("writeOutput", () => {
   });
 
   it.skipIf(process.platform === "win32")("should write where a broken link points", async () => {
-    const tempDir = await mkdtemp(path.join(tmpdir(), "envtypegen-"));
+    const tempDir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-"));
     await symlink("./real/output.ts", path.join(tempDir, "link.ts"));
 
     await writeOutput(path.join(tempDir, "link.ts"), "next");

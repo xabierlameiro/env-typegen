@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://raw.githubusercontent.com/xabierlameiro/dotenv-codegen/main/packages/env-typegen/schemas/report.v1.json",
-  "title": "env-typegen report",
+  "title": "dotenv-codegen report",
   "description": "What check, diff and generate --check print with --json.",
   "oneOf": [
     { "$ref": "#/definitions/validationReport" },

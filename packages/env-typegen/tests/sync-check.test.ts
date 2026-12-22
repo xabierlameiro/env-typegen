@@ -23,7 +23,7 @@ async function cli(...argv: string[]): Promise<{ code: number; output: string }>
 }
 
 beforeEach(async () => {
-  dir = await mkdtemp(path.join(tmpdir(), "env-typegen-check-"));
+  dir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-check-"));
   await write(".env.example", "PORT=3000\n# Database\nDATABASE_URL=postgres://localhost/db\n");
 });
 
@@ -54,7 +54,7 @@ describe("--check covers what generate writes", () => {
   it("should cover several inputs from the configuration", async () => {
     await write("other.env", "OTHER=1\n");
     await write(
-      "env-typegen.config.mjs",
+      "dotenv-codegen.config.mjs",
       `export default { input: ${JSON.stringify([".env.example", "other.env"].map((name) => path.join(dir, name)))} };`,
     );
     await cli();

@@ -109,13 +109,13 @@ choose.
 
 ```bash
 # The .env of the current directory
-env-typegen check
+dotenv-codegen check
 
 # Several files combined, as your framework does. The last one wins
-env-typegen check --env .env --env .env.local
+dotenv-codegen check --env .env --env .env.local
 
 # The variables of the process, for a CI or a deployment without files
-env-typegen check --process-env
+dotenv-codegen check --process-env
 ```
 
 `--env`, `--process-env` and `--cloud-provider` cannot be combined.
@@ -131,7 +131,7 @@ around. There are two exceptions:
 ## What `diff` compares
 
 ```bash
-env-typegen diff --targets .env.staging,.env.production
+dotenv-codegen diff --targets .env.staging,.env.production
 ```
 
 It validates each environment against the contract, and reports the required variables that are
@@ -153,17 +153,17 @@ Errors exit with code `1`, and a command that cannot run with `2`. Warnings do n
 more than `--max-warnings`:
 
 ```bash
-env-typegen check --max-warnings 0
+dotenv-codegen check --max-warnings 0
 ```
 
 ## JSON output for CI
 
 ```bash
 # Compact JSON
-env-typegen check --env .env --json
+dotenv-codegen check --env .env --json
 
 # Pretty JSON + file output
-env-typegen check --env .env --json=pretty --output-file reports/env-check.json
+dotenv-codegen check --env .env --json=pretty --output-file reports/env-check.json
 ```
 
 The [CLI reference](/docs/cli#json) describes the format, and the annotations for GitHub Actions.
@@ -173,14 +173,14 @@ The [CLI reference](/docs/cli#json) describes the format, and the annotations fo
 Use provider snapshots as validation inputs:
 
 ```bash
-env-typegen check --cloud-provider vercel --cloud-file vercel-env.json --contract env.contract.mjs
-env-typegen diff --cloud-provider cloudflare --cloud-file cloudflare-env.json --contract env.contract.mjs
-env-typegen check --cloud-provider aws --cloud-file aws-env.json --contract env.contract.mjs
+dotenv-codegen check --cloud-provider vercel --cloud-file vercel-env.json --contract env.contract.mjs
+dotenv-codegen diff --cloud-provider cloudflare --cloud-file cloudflare-env.json --contract env.contract.mjs
+dotenv-codegen check --cloud-provider aws --cloud-file aws-env.json --contract env.contract.mjs
 ```
 
 Supported providers: `vercel`, `cloudflare`, `aws`.
 
-env-typegen reads the file that you export. It does not connect to the provider.
+dotenv-codegen reads the file that you export. It does not connect to the provider.
 
 ## Plugins
 
@@ -196,7 +196,7 @@ export default {
 };
 ```
 
-Load them via `--plugin` flags or `plugins` in `env-typegen.config.mjs`.
+Load them via `--plugin` flags or `plugins` in `dotenv-codegen.config.mjs`.
 
 Paths in flags are resolved from your current working directory.
 

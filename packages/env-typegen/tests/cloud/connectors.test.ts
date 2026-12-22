@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { loadCloudSource } from "../../src/cloud/connectors.js";
 
 async function makeJsonFixture(fileName: string, content: string): Promise<string> {
-  const dir = await mkdtemp(path.join(tmpdir(), "env-typegen-cloud-test-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-cloud-test-"));
   const filePath = path.join(dir, fileName);
   await writeFile(filePath, content, "utf8");
   return filePath;
@@ -132,7 +132,7 @@ describe("cloud connectors", () => {
   it("should include absolute path directly in not-found errors", async () => {
     const missingAbsolutePath = path.resolve(
       tmpdir(),
-      "env-typegen-cloud-test-absolute",
+      "dotenv-codegen-cloud-test-absolute",
       "missing.json",
     );
 
@@ -142,7 +142,7 @@ describe("cloud connectors", () => {
   });
 
   it("should rethrow non-ENOENT file read errors", async () => {
-    const directoryPath = await mkdtemp(path.join(tmpdir(), "env-typegen-cloud-dir-"));
+    const directoryPath = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-cloud-dir-"));
 
     await expect(loadCloudSource({ provider: "vercel", filePath: directoryPath })).rejects.toThrow(
       /EISDIR|directory/u,

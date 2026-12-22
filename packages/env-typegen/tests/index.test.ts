@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import * as envTypegen from "../src/index.js";
+import * as dotenvCodegen from "../src/index.js";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const INDEX_SOURCE = readFileSync(path.join(ROOT, "src/index.ts"), "utf8");
@@ -25,10 +25,10 @@ const FUNCTIONS = [
 ];
 
 const TYPES = [
+  "DotenvCodegenConfig",
+  "DotenvCodegenPlugin",
   "EnvContract",
   "EnvContractEntry",
-  "EnvTypegenConfig",
-  "EnvTypegenPlugin",
   "EnvVarRuntime",
   "EnvVarType",
   "GeneratorName",
@@ -51,7 +51,7 @@ function exportedTypes(source: string): string[] {
 
 describe("public API", () => {
   it("should export exactly the documented functions", () => {
-    expect(Object.keys(envTypegen).toSorted()).toEqual(FUNCTIONS);
+    expect(Object.keys(dotenvCodegen).toSorted()).toEqual(FUNCTIONS);
   });
 
   it("should export exactly the documented types", () => {
@@ -63,13 +63,13 @@ describe("public API", () => {
   });
 
   it("should parse and generate output through the public exports", () => {
-    const parsed = envTypegen.parseEnvFileContent(
+    const parsed = dotenvCodegen.parseEnvFileContent(
       "APP_URL=https://example.com\nAPP_PORT=3000\n",
       "/tmp/.env.example",
     );
 
-    const generatedTypescript = envTypegen.generateTypeScriptTypes(parsed);
-    const generatedZod = envTypegen.generateZodSchema(parsed);
+    const generatedTypescript = dotenvCodegen.generateTypeScriptTypes(parsed);
+    const generatedZod = dotenvCodegen.generateZodSchema(parsed);
 
     expect(generatedTypescript).toContain("APP_URL");
     expect(generatedTypescript).toContain("APP_PORT");

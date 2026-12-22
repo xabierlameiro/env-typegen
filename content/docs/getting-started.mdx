@@ -1,6 +1,6 @@
 ---
 title: Getting Started
-description: Install env-typegen, generate typed outputs in minutes, then check your environments with check and diff.
+description: Install dotenv-codegen, generate typed outputs in minutes, then check your environments with check and diff.
 ---
 
 ## Installation
@@ -13,10 +13,10 @@ pnpm add -D dotenv-codegen
 
 ```bash
 # Default CLI behavior
-env-typegen
+dotenv-codegen
 
 # Equivalent explicit form
-env-typegen --input .env.example --output src/env.ts --format ts
+dotenv-codegen --input .env.example --output src/env.ts --format ts
 ```
 
 This command gives you a typed environment contract directly from `.env.example`.
@@ -28,7 +28,7 @@ backward-compatible alias.
 
 ```bash
 # Custom output path example
-env-typegen -i .env.example -o env.generated.ts -f ts -f zod -f t3 -f declaration
+dotenv-codegen -i .env.example -o env.generated.ts -f ts -f zod -f t3 -f declaration
 ```
 
 When multiple formats are specified, each generator writes a separate file:
@@ -43,7 +43,7 @@ When multiple formats are specified, each generator writes a separate file:
 Automatically re-generates on every change to your `.env.example`:
 
 ```bash
-env-typegen -i .env.example -o env.generated.ts -f ts --watch
+dotenv-codegen -i .env.example -o env.generated.ts -f ts --watch
 ```
 
 ## 4) Create a contract
@@ -66,10 +66,10 @@ export default defineContract({
 
 ```bash
 # Validate one environment source
-env-typegen check --env .env --contract env.contract.mjs
+dotenv-codegen check --env .env --contract env.contract.mjs
 
 # Compare drift across multiple sources
-env-typegen diff --targets .env,.env.production --contract env.contract.mjs
+dotenv-codegen diff --targets .env,.env.production --contract env.contract.mjs
 ```
 
 Both return exit code `1` when they find an error, so they can block a merge. `2` means that the
@@ -78,7 +78,7 @@ command could not run.
 ## 6) Export JSON output for CI pipelines
 
 ```bash
-env-typegen check --env .env --json=pretty --output-file reports/env-check.json
+dotenv-codegen check --env .env --json=pretty --output-file reports/env-check.json
 ```
 
 Variables that the contract does not declare are warnings. Use `--max-warnings 0` to fail on them.
@@ -100,4 +100,4 @@ No. You can start with one format and add more over time with repeated `--format
 
 ### What if I do not have `env.contract.mjs` yet?
 
-env-typegen deduces it from `.env.example` and its annotations. A contract file also adds defaults.
+dotenv-codegen deduces it from `.env.example` and its annotations. A contract file also adds defaults.

@@ -50,7 +50,7 @@ const CONTRACT_OPTIONS = {
     type: "string",
     short: "c",
     value: "<path>",
-    fallback: "env-typegen.config.*",
+    fallback: "dotenv-codegen.config.*",
     description: "Configuration file",
   },
 } as const satisfies OptionSpecs;
@@ -188,7 +188,7 @@ export type CommandName = "generate" | "check" | "diff";
 export const COMMANDS: Readonly<Record<CommandName, CommandSpec>> = {
   generate: {
     summary: "Generate types and schemas. It is the default command",
-    usage: "env-typegen [generate] [options]",
+    usage: "dotenv-codegen [generate] [options]",
     options: GENERATE_OPTIONS,
     conflicts: [
       ["check", "watch"],
@@ -198,11 +198,11 @@ export const COMMANDS: Readonly<Record<CommandName, CommandSpec>> = {
       ["watch", "dry-run"],
       ["json", "reporter"],
     ],
-    example: "env-typegen -f ts -f zod -o src/env.ts",
+    example: "dotenv-codegen -f ts -f zod -o src/env.ts",
   },
   check: {
     summary: "Validate one environment against the contract",
-    usage: "env-typegen check [options]",
+    usage: "dotenv-codegen check [options]",
     options: CHECK_OPTIONS,
     conflicts: [
       ["env", "process-env"],
@@ -210,14 +210,14 @@ export const COMMANDS: Readonly<Record<CommandName, CommandSpec>> = {
       ["process-env", "cloud-provider"],
       ["json", "reporter"],
     ],
-    example: "env-typegen check --env .env --env .env.local",
+    example: "dotenv-codegen check --env .env --env .env.local",
   },
   diff: {
     summary: "Compare several environments with the contract",
-    usage: "env-typegen diff [options]",
+    usage: "dotenv-codegen diff [options]",
     options: DIFF_OPTIONS,
     conflicts: [["json", "reporter"]],
-    example: "env-typegen diff --targets .env.staging,.env.production",
+    example: "dotenv-codegen diff --targets .env.staging,.env.production",
   },
 };
 
@@ -285,7 +285,7 @@ export function formatHelp(name: CommandName): string {
     ([command, spec]) => `  ${command.padEnd(10)}${spec.summary}`,
   );
   return [
-    ...(name === "generate" ? ["env-typegen — Stop using process.env wrong.", ""] : []),
+    ...(name === "generate" ? ["dotenv-codegen — Stop using process.env wrong.", ""] : []),
     `Usage: ${usage}`,
     "",
     `${summary}.`,

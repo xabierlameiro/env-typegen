@@ -10,16 +10,16 @@ pnpm add -D dotenv-codegen
 
 ```bash
 # Default CLI behavior
-env-typegen
+dotenv-codegen
 
 # Equivalent explicit form
-env-typegen --input .env.example --output src/env.ts --format ts
+dotenv-codegen --input .env.example --output src/env.ts --format ts
 ```
 
 ### Generate multiple outputs
 
 ```bash
-env-typegen -i .env.example -o env.generated.ts -f ts -f zod -f t3 -f declaration
+dotenv-codegen -i .env.example -o env.generated.ts -f ts -f zod -f t3 -f declaration
 ```
 
 When multiple formats are specified, each generator writes a separate file:
@@ -31,23 +31,23 @@ backward-compatible alias.
 ### Watch mode
 
 ```bash
-env-typegen -i .env.example -o env.generated.ts -f ts --watch
+dotenv-codegen -i .env.example -o env.generated.ts -f ts --watch
 ```
 
 ### Validate envs against contract
 
 ```bash
 # Validate one environment file
-env-typegen check --env .env --contract env.contract.mjs
+dotenv-codegen check --env .env --contract env.contract.mjs
 
 # Compare drift across environments
-env-typegen diff --targets .env,.env.example,.env.production --contract env.contract.mjs
+dotenv-codegen diff --targets .env,.env.example,.env.production --contract env.contract.mjs
 ```
 
 ### JSON output for CI
 
 ```bash
-env-typegen check --env .env --json=pretty --output-file reports/env-check.json
+dotenv-codegen check --env .env --json=pretty --output-file reports/env-check.json
 ```
 
-All command paths are resolved from the current working directory where you run `env-typegen`.
+All command paths are resolved from the current working directory where you run `dotenv-codegen`.

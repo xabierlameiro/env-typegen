@@ -1,6 +1,6 @@
 # Support
 
-Thanks for using **env-typegen**.
+Thanks for using **dotenv-codegen**.
 
 ## Where to get help
 

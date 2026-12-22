@@ -11,14 +11,14 @@ import {
   parseOptions,
   readJsonMode,
 } from "./commands.js";
-import { type EnvTypegenConfig, loadCommandConfig } from "./config.js";
+import { type DotenvCodegenConfig, loadCommandConfig } from "./config.js";
 import { type ContractSource, locateContract, readContractSource } from "./contract.js";
 import { EXIT } from "./errors.js";
 import { readOutputOptions } from "./output.js";
 import {
   applyReportPlugins,
   applySourcePlugins,
-  type EnvTypegenPlugin,
+  type DotenvCodegenPlugin,
   loadPlugins,
 } from "./plugins.js";
 import { assertOptionsNotRemoved } from "./removed.js";
@@ -67,7 +67,7 @@ function parseMaxWarnings(value: string | undefined): number {
 /** `check` and `diff` validate against one contract, so several inputs need a choice. */
 function locateSingleContract(
   values: CommonValues,
-  config: EnvTypegenConfig | undefined,
+  config: DotenvCodegenConfig | undefined,
   cwd: string,
 ): ContractSource {
   const sources = locateContract({
@@ -89,10 +89,10 @@ function locateSingleContract(
 
 type Context = {
   cwd: string;
-  config: EnvTypegenConfig | undefined;
+  config: DotenvCodegenConfig | undefined;
   contractSource: ContractSource;
   contract: EnvContract;
-  plugins: EnvTypegenPlugin[];
+  plugins: DotenvCodegenPlugin[];
 };
 
 async function prepareContext(values: CommonValues, cwd: string): Promise<Context> {
@@ -202,7 +202,10 @@ async function readDiffSources(values: DiffValues, context: Context): Promise<En
   return sources;
 }
 
-function applySourceTransforms(source: EnvSource, plugins: readonly EnvTypegenPlugin[]): EnvSource {
+function applySourceTransforms(
+  source: EnvSource,
+  plugins: readonly DotenvCodegenPlugin[],
+): EnvSource {
   const defined = Object.entries(source.values).filter(
     (entry): entry is [string, string] => entry[1] !== undefined,
   );

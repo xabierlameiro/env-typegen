@@ -1,5 +1,5 @@
 /**
- * Supported TypeScript types that env-typegen can infer or generate.
+ * Supported TypeScript types that dotenv-codegen can infer or generate.
  * The inference engine maps each .env.example value to one of these.
  */
 export type EnvVarType =

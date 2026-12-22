@@ -14,7 +14,7 @@ describe("removed features", () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "env-typegen-removed-"));
+    dir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-removed-"));
   });
 
   afterEach(async () => {
@@ -23,9 +23,22 @@ describe("removed features", () => {
     await rm(dir, { recursive: true, force: true });
   });
 
+  it.each(["ts", "mts", "mjs", "js"])(
+    "should reject env-typegen.config.%s, the name before 0.4.0",
+    async (extension) => {
+      const oldName = `env-typegen.config.${extension}`;
+      await writeFile(path.join(dir, oldName), "export default {};\n");
+      await expect(loadConfig(dir)).rejects.toThrow(
+        `${oldName} is no longer read. Rename it to dotenv-codegen.config.${extension}.`,
+      );
+      await writeFile(path.join(dir, "dotenv-codegen.config.mjs"), "export default {};\n");
+      await expect(loadConfig(dir)).resolves.toEqual({});
+    },
+  );
+
   it.each([
-    ["doctor", "env-typegen check"],
-    ["verify", "env-typegen diff"],
+    ["doctor", "dotenv-codegen check"],
+    ["verify", "dotenv-codegen diff"],
     ["pull", "no longer connects to providers or writes to them"],
     ["plan", "no longer connects to providers or writes to them"],
     ["sync-preview", "no longer connects to providers or writes to them"],
@@ -74,7 +87,7 @@ describe("removed features", () => {
       'export default { input: ".env.example", writePolicy: {}, policyPackTrust: {} };\n';
 
     it("should name every removed key in one error", async () => {
-      await writeFile(path.join(dir, "env-typegen.config.mjs"), CONFIG);
+      await writeFile(path.join(dir, "dotenv-codegen.config.mjs"), CONFIG);
       const load = loadConfig(dir);
       await expect(load).rejects.toThrow("writePolicy");
       await expect(load).rejects.toThrow("policyPackTrust");

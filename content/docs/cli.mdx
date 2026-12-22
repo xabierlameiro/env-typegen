@@ -1,9 +1,9 @@
 ---
 title: CLI Reference
-description: Commands, options, exit codes and reports of the env-typegen CLI.
+description: Commands, options, exit codes and reports of the dotenv-codegen CLI.
 ---
 
-`env-typegen` without a command is the same as `env-typegen generate`. Flags win over the
+`dotenv-codegen` without a command is the same as `dotenv-codegen generate`. Flags win over the
 [configuration file](/docs/configuration).
 
 ## Exit codes
@@ -54,91 +54,91 @@ when there are errors, or `error` when the command could not finish.
 Generate types and schemas. It is the default command.
 
 ```bash
-env-typegen [generate] [options]
+dotenv-codegen [generate] [options]
 
 # Example
-env-typegen -f ts -f zod -o src/env.ts
+dotenv-codegen -f ts -f zod -o src/env.ts
 ```
 
-| Option                     | Default                | Description                                                     |
-| -------------------------- | ---------------------- | --------------------------------------------------------------- |
-| `--contract <path>`        | `env.contract.*`       | Contract file                                                   |
-| `--input <path>`, `-i`     | `.env.example`         | Env file to deduce the contract from                            |
-| `--plugin <path>`          |                        | Plugin module. Repeatable                                       |
-| `--config <path>`, `-c`    | `env-typegen.config.*` | Configuration file                                              |
-| `--output <path>`, `-o`    | `src/env.ts`           | File to write                                                   |
-| `--format <name>`, `-f`    | `ts`                   | ts, zod, t3 or declaration. Repeatable                          |
-| `--generator <name>`, `-g` |                        | Alias of --format                                               |
-| `--mode <mode>`, `-m`      |                        | augment writes env.d.ts instead                                 |
-| `--no-format`              |                        | Do not use the Prettier of the project                          |
-| `--stdout`                 |                        | Print the code instead of writing it                            |
-| `--dry-run`                |                        | List the files without writing them                             |
-| `--watch`, `-w`            |                        | Generate again on every change                                  |
-| `--silent`, `-s`           |                        | Do not print progress messages                                  |
-| `--check`                  |                        | Exit with 1 if a file is missing or outdated, without writing   |
-| `--json[=pretty]`          |                        | With --check, print the report as JSON                          |
-| `--output-file <path>`     |                        | With --check, also write the JSON report to a file              |
-| `--reporter <name>`        | `text`                 | With --check, text, or github for annotations in GitHub Actions |
-| `--debug`                  |                        | Show the stack trace of an error                                |
-| `--help`, `-h`             |                        | Show this help                                                  |
-| `--version`, `-v`          |                        | Print the version                                               |
+| Option                     | Default                   | Description                                                     |
+| -------------------------- | ------------------------- | --------------------------------------------------------------- |
+| `--contract <path>`        | `env.contract.*`          | Contract file                                                   |
+| `--input <path>`, `-i`     | `.env.example`            | Env file to deduce the contract from                            |
+| `--plugin <path>`          |                           | Plugin module. Repeatable                                       |
+| `--config <path>`, `-c`    | `dotenv-codegen.config.*` | Configuration file                                              |
+| `--output <path>`, `-o`    | `src/env.ts`              | File to write                                                   |
+| `--format <name>`, `-f`    | `ts`                      | ts, zod, t3 or declaration. Repeatable                          |
+| `--generator <name>`, `-g` |                           | Alias of --format                                               |
+| `--mode <mode>`, `-m`      |                           | augment writes env.d.ts instead                                 |
+| `--no-format`              |                           | Do not use the Prettier of the project                          |
+| `--stdout`                 |                           | Print the code instead of writing it                            |
+| `--dry-run`                |                           | List the files without writing them                             |
+| `--watch`, `-w`            |                           | Generate again on every change                                  |
+| `--silent`, `-s`           |                           | Do not print progress messages                                  |
+| `--check`                  |                           | Exit with 1 if a file is missing or outdated, without writing   |
+| `--json[=pretty]`          |                           | With --check, print the report as JSON                          |
+| `--output-file <path>`     |                           | With --check, also write the JSON report to a file              |
+| `--reporter <name>`        | `text`                    | With --check, text, or github for annotations in GitHub Actions |
+| `--debug`                  |                           | Show the stack trace of an error                                |
+| `--help`, `-h`             |                           | Show this help                                                  |
+| `--version`, `-v`          |                           | Print the version                                               |
 
 ### `check`
 
 Validate one environment against the contract.
 
 ```bash
-env-typegen check [options]
+dotenv-codegen check [options]
 
 # Example
-env-typegen check --env .env --env .env.local
+dotenv-codegen check --env .env --env .env.local
 ```
 
-| Option                    | Default                | Description                                                           |
-| ------------------------- | ---------------------- | --------------------------------------------------------------------- |
-| `--env <path>`            | `.env`                 | Env file to validate. Repeat it to combine several: the last one wins |
-| `--process-env`           |                        | Validate the variables of the process instead of a file               |
-| `--contract <path>`       | `env.contract.*`       | Contract file                                                         |
-| `--input <path>`, `-i`    | `.env.example`         | Env file to deduce the contract from                                  |
-| `--plugin <path>`         |                        | Plugin module. Repeatable                                             |
-| `--config <path>`, `-c`   | `env-typegen.config.*` | Configuration file                                                    |
-| `--cloud-provider <name>` |                        | Validate a cloud snapshot: vercel, cloudflare or aws                  |
-| `--cloud-file <path>`     | `<provider>.env.json`  | JSON file with the cloud snapshot                                     |
-| `--max-warnings <n>`      | `no limit`             | Exit with 1 when there are more than n warnings                       |
-| `--json[=pretty]`         |                        | Print the report as JSON                                              |
-| `--output-file <path>`    |                        | Also write the JSON report to a file                                  |
-| `--reporter <name>`       | `text`                 | text, or github for annotations in GitHub Actions                     |
-| `--debug-values`          |                        | Include the values that are not secret. Unsafe for CI logs            |
-| `--debug`                 |                        | Show the stack trace of an error                                      |
-| `--help`, `-h`            |                        | Show this help                                                        |
+| Option                    | Default                   | Description                                                           |
+| ------------------------- | ------------------------- | --------------------------------------------------------------------- |
+| `--env <path>`            | `.env`                    | Env file to validate. Repeat it to combine several: the last one wins |
+| `--process-env`           |                           | Validate the variables of the process instead of a file               |
+| `--contract <path>`       | `env.contract.*`          | Contract file                                                         |
+| `--input <path>`, `-i`    | `.env.example`            | Env file to deduce the contract from                                  |
+| `--plugin <path>`         |                           | Plugin module. Repeatable                                             |
+| `--config <path>`, `-c`   | `dotenv-codegen.config.*` | Configuration file                                                    |
+| `--cloud-provider <name>` |                           | Validate a cloud snapshot: vercel, cloudflare or aws                  |
+| `--cloud-file <path>`     | `<provider>.env.json`     | JSON file with the cloud snapshot                                     |
+| `--max-warnings <n>`      | `no limit`                | Exit with 1 when there are more than n warnings                       |
+| `--json[=pretty]`         |                           | Print the report as JSON                                              |
+| `--output-file <path>`    |                           | Also write the JSON report to a file                                  |
+| `--reporter <name>`       | `text`                    | text, or github for annotations in GitHub Actions                     |
+| `--debug-values`          |                           | Include the values that are not secret. Unsafe for CI logs            |
+| `--debug`                 |                           | Show the stack trace of an error                                      |
+| `--help`, `-h`            |                           | Show this help                                                        |
 
 ### `diff`
 
 Compare several environments with the contract.
 
 ```bash
-env-typegen diff [options]
+dotenv-codegen diff [options]
 
 # Example
-env-typegen diff --targets .env.staging,.env.production
+dotenv-codegen diff --targets .env.staging,.env.production
 ```
 
-| Option                    | Default                | Description                                                |
-| ------------------------- | ---------------------- | ---------------------------------------------------------- |
-| `--targets <list>`        | `.env,.env.production` | Env files to compare, separated by commas                  |
-| `--contract <path>`       | `env.contract.*`       | Contract file                                              |
-| `--input <path>`, `-i`    | `.env.example`         | Env file to deduce the contract from                       |
-| `--plugin <path>`         |                        | Plugin module. Repeatable                                  |
-| `--config <path>`, `-c`   | `env-typegen.config.*` | Configuration file                                         |
-| `--cloud-provider <name>` |                        | Validate a cloud snapshot: vercel, cloudflare or aws       |
-| `--cloud-file <path>`     | `<provider>.env.json`  | JSON file with the cloud snapshot                          |
-| `--max-warnings <n>`      | `no limit`             | Exit with 1 when there are more than n warnings            |
-| `--json[=pretty]`         |                        | Print the report as JSON                                   |
-| `--output-file <path>`    |                        | Also write the JSON report to a file                       |
-| `--reporter <name>`       | `text`                 | text, or github for annotations in GitHub Actions          |
-| `--debug-values`          |                        | Include the values that are not secret. Unsafe for CI logs |
-| `--debug`                 |                        | Show the stack trace of an error                           |
-| `--help`, `-h`            |                        | Show this help                                             |
+| Option                    | Default                   | Description                                                |
+| ------------------------- | ------------------------- | ---------------------------------------------------------- |
+| `--targets <list>`        | `.env,.env.production`    | Env files to compare, separated by commas                  |
+| `--contract <path>`       | `env.contract.*`          | Contract file                                              |
+| `--input <path>`, `-i`    | `.env.example`            | Env file to deduce the contract from                       |
+| `--plugin <path>`         |                           | Plugin module. Repeatable                                  |
+| `--config <path>`, `-c`   | `dotenv-codegen.config.*` | Configuration file                                         |
+| `--cloud-provider <name>` |                           | Validate a cloud snapshot: vercel, cloudflare or aws       |
+| `--cloud-file <path>`     | `<provider>.env.json`     | JSON file with the cloud snapshot                          |
+| `--max-warnings <n>`      | `no limit`                | Exit with 1 when there are more than n warnings            |
+| `--json[=pretty]`         |                           | Print the report as JSON                                   |
+| `--output-file <path>`    |                           | Also write the JSON report to a file                       |
+| `--reporter <name>`       | `text`                    | text, or github for annotations in GitHub Actions          |
+| `--debug-values`          |                           | Include the values that are not secret. Unsafe for CI logs |
+| `--debug`                 |                           | Show the stack trace of an error                           |
+| `--help`, `-h`            |                           | Show this help                                             |
 
 {/* cli-reference:end */}
 

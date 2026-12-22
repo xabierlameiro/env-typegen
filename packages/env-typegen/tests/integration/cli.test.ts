@@ -42,7 +42,7 @@ describe("cli integration", () => {
   });
 
   it("should generate typescript output using built dist/cli.js", async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "env-typegen-int-test-"));
+    dir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-int-test-"));
     const inputPath = path.join(dir, ".env.example");
     const outputPath = path.join(dir, "env.generated.ts");
 
@@ -58,7 +58,7 @@ describe("cli integration", () => {
   });
 
   it("should default to typescript generator and write a single file when no --format flag is given", async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "env-typegen-int-test-"));
+    dir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-int-test-"));
     const inputPath = path.join(dir, ".env.example");
     const outputPath = path.join(dir, "env.ts");
 
@@ -73,7 +73,7 @@ describe("cli integration", () => {
   });
 
   it("should not write any files in --dry-run mode", async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "env-typegen-int-test-"));
+    dir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-int-test-"));
     const inputPath = path.join(dir, ".env.example");
     const outputPath = path.join(dir, "env.generated.ts");
 
@@ -88,7 +88,7 @@ describe("cli integration", () => {
   });
 
   it("should run without error when --no-format flag is given", async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "env-typegen-int-test-"));
+    dir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-int-test-"));
     const inputPath = path.join(dir, ".env.example");
     const outputPath = path.join(dir, "env.generated.ts");
 
@@ -104,7 +104,7 @@ describe("cli integration", () => {
   });
 
   it("should handle multiple --input files and produce one output per input", async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "env-typegen-int-test-"));
+    dir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-int-test-"));
     // Use non-dotfile names so derived outputs are clearly visible (not hidden files)
     const input1 = path.join(dir, "app.env.example");
     const input2 = path.join(dir, "local.env.example");
@@ -130,7 +130,7 @@ describe("cli integration", () => {
 
   // F2: dotfile collision regression test
   it("should produce distinct output files for dotfile inputs with the same .env prefix", async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "env-typegen-int-test-"));
+    dir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-int-test-"));
     // Both inputs are dotfiles sharing the ".env" stem — the old code would
     // derive the same stem (".env") for both, causing the second to overwrite first.
     const input1 = path.join(dir, ".env.example");
@@ -161,7 +161,7 @@ describe("TypeScript contract and configuration", () => {
   let dir: string;
 
   beforeAll(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "env-typegen-int-ts-"));
+    dir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-int-ts-"));
     await writeFile(
       path.join(dir, "env.contract.ts"),
       [
@@ -171,7 +171,7 @@ describe("TypeScript contract and configuration", () => {
       ].join("\n"),
     );
     await writeFile(
-      path.join(dir, "env-typegen.config.ts"),
+      path.join(dir, "dotenv-codegen.config.ts"),
       'export default { output: "custom.ts" as string };\n',
     );
     await writeFile(path.join(dir, ".env"), "PORT=3000\n");
@@ -198,7 +198,7 @@ describe("TypeScript contract and configuration", () => {
 
 describe("a package.json with commonjs", () => {
   it("should say how to load a TypeScript contract", async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), "env-typegen-int-cjs-"));
+    const dir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-int-cjs-"));
     await writeFile(path.join(dir, "package.json"), '{ "type": "commonjs" }');
     await writeFile(path.join(dir, "env.contract.ts"), "export default { vars: [] };\n");
     const { stderr } = spawnSync("node", [DIST_CLI], { cwd: dir, encoding: "utf8" });
@@ -211,7 +211,7 @@ describe("process of the built CLI", () => {
   let dir: string;
 
   beforeAll(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "env-typegen-int-exit-"));
+    dir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-int-exit-"));
     await writeFile(path.join(dir, ".env.example"), "PORT=3000\n");
     await writeFile(path.join(dir, ".env"), "PORT=x\nPORT=y\n");
     await writeFile(

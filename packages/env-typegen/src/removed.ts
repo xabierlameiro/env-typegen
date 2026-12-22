@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+
 const MIGRATION_GUIDE_URL =
   "https://github.com/xabierlameiro/dotenv-codegen/blob/main/packages/env-typegen/MIGRATION.md";
 
@@ -9,7 +12,7 @@ type Removal = {
 };
 
 const NO_PROVIDER_SYNC =
-  "env-typegen no longer connects to providers or writes to them. Use the CLI of your provider.";
+  "dotenv-codegen no longer connects to providers or writes to them. Use the CLI of your provider.";
 const NO_GOVERNANCE = "Policies and rollouts were removed. Delete it.";
 const NEVER_READ = "It had no effect. Delete it.";
 const UNDECLARED_ARE_WARNINGS =
@@ -19,11 +22,11 @@ const UNDECLARED_ARE_WARNINGS =
 export const REMOVED_COMMANDS: Readonly<Record<string, Removal>> = {
   doctor: {
     since: "0.4.0",
-    instead: "Run `env-typegen check` and `env-typegen diff` instead.",
+    instead: "Run `dotenv-codegen check` and `dotenv-codegen diff` instead.",
   },
   verify: {
     since: "0.4.0",
-    instead: "Run `env-typegen check` and `env-typegen diff` instead.",
+    instead: "Run `dotenv-codegen check` and `dotenv-codegen diff` instead.",
   },
   pull: { since: "0.4.0", instead: NO_PROVIDER_SYNC },
   plan: { since: "0.4.0", instead: NO_PROVIDER_SYNC },
@@ -95,4 +98,16 @@ export function assertNoRemovedConfigKeys(config: unknown, filePath: string): vo
       `Migration guide: ${MIGRATION_GUIDE_URL}`,
     ].join("\n"),
   );
+}
+
+/** Throws when `cwd` has a configuration file with the name that it had before 0.4.0. */
+export function assertNoRenamedConfigFile(cwd: string): void {
+  for (const extension of ["ts", "mts", "mjs", "js"]) {
+    const name = `env-typegen.config.${extension}`;
+    if (!existsSync(path.resolve(cwd, name))) continue;
+    throw new Error(
+      `${name} is no longer read. Rename it to dotenv-codegen.config.${extension}.\n` +
+        `Migration guide: ${MIGRATION_GUIDE_URL}`,
+    );
+  }
 }

@@ -19,7 +19,7 @@ vi.mock("node:fs/promises", async (importOriginal) => ({
 let dir: string;
 
 beforeEach(async () => {
-  dir = await mkdtemp(path.join(tmpdir(), "env-typegen-failure-"));
+  dir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-failure-"));
   await writeFile(path.join(dir, "output.ts"), "previous");
   accessMock.mockResolvedValue(undefined);
   renameMock.mockResolvedValue(undefined);

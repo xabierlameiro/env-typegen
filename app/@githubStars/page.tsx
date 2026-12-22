@@ -35,7 +35,7 @@ export default async function GitHubStarsPage() {
       href={GITHUB_URL}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={`Star env-typegen on GitHub — ${stars} ${stars === 1 ? "star" : "stars"}`}
+      aria-label={`Star dotenv-codegen on GitHub — ${stars} ${stars === 1 ? "star" : "stars"}`}
       className="fixed bottom-6 right-6 z-50 flex items-center gap-1.5 rounded-full border border-[--border] bg-[--background] px-3 py-1.5 text-sm font-medium shadow-md transition-colors hover:bg-[--muted]"
     >
       {/* GitHub mark icon — MIT licensed, github.com/logos */}

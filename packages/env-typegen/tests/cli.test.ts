@@ -19,7 +19,7 @@ describe("runGenerate", () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "env-typegen-gen-test-"));
+    dir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-gen-test-"));
   });
 
   afterEach(() => {
@@ -172,7 +172,7 @@ describe("runCli", () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "env-typegen-cli-test-"));
+    dir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-cli-test-"));
   });
 
   afterEach(() => {
@@ -201,7 +201,7 @@ describe("runCli", () => {
     await runCli(["--help"]);
 
     const output = spy.mock.calls.map((c) => String(c[0])).join("\n");
-    expect(output).toContain("env-typegen");
+    expect(output).toContain("dotenv-codegen");
     expect(output).toContain("--input");
     expect(output).toContain("--format");
     expect(output).toContain("--generator");
@@ -219,7 +219,7 @@ describe("runCli", () => {
     await runCli(["-h"]);
 
     const output = spy.mock.calls.map((c) => String(c[0])).join("\n");
-    expect(output).toContain("env-typegen");
+    expect(output).toContain("dotenv-codegen");
     expect(output).toContain("--input");
   });
 
@@ -544,7 +544,7 @@ describe("runCli — check subcommand routing", () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "env-typegen-check-cli-"));
+    dir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-check-cli-"));
   });
 
   afterEach(() => {

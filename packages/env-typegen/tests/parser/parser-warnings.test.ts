@@ -137,7 +137,7 @@ describe("one reader for every command", () => {
   const warned = vi.fn<(message: string) => void>();
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "env-typegen-reader-"));
+    dir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-reader-"));
     filePath = path.join(dir, ".env.example");
     warned.mockClear();
     vi.spyOn(console, "warn").mockImplementation(warned);

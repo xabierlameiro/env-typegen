@@ -1,6 +1,6 @@
 import { env } from "@/lib/env";
 
-export const APP_NAME = "env-typegen";
+export const APP_NAME = "dotenv-codegen";
 export const APP_DESCRIPTION =
   "Generate TypeScript types, Zod schemas, t3-env configs, and declaration files from your .env.example — in one command.";
 export const APP_VERSION = "0.1.0";

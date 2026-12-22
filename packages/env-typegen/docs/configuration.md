@@ -1,6 +1,6 @@
 ## Configuration
 
-Create `env-typegen.config.mjs`:
+Create `dotenv-codegen.config.mjs`:
 
 ```typescript
 import { defineConfig } from "dotenv-codegen";
@@ -17,5 +17,5 @@ export default defineConfig({
 
 CLI flags override config values when both are provided.
 
-When `--contract` is omitted, env-typegen looks for `env.contract.ts`, `.mts`, `.mjs` or `.js`, and then
+When `--contract` is omitted, dotenv-codegen looks for `env.contract.ts`, `.mts`, `.mjs` or `.js`, and then
 for `.env.example`. `schemaFile` and `input` go before both.

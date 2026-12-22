@@ -2,12 +2,12 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { EnvTypegenConfig } from "../src/config.js";
+import type { DotenvCodegenConfig } from "../src/config.js";
 import { defineConfig, loadConfig } from "../src/config.js";
 
 describe("defineConfig", () => {
   it("should return the same config object by reference", () => {
-    const config: EnvTypegenConfig = { input: ".env.example" };
+    const config: DotenvCodegenConfig = { input: ".env.example" };
     expect(defineConfig(config)).toBe(config);
   });
 
@@ -55,7 +55,7 @@ describe("loadConfig", () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "env-typegen-config-test-"));
+    dir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-config-test-"));
   });
 
   afterEach(async () => {
@@ -63,7 +63,7 @@ describe("loadConfig", () => {
   });
 
   it("should return undefined when no config file exists in the directory", async () => {
-    // The OS temp directory will not contain any env-typegen config files
+    // The OS temp directory will not contain any dotenv-codegen config files
     const result = await loadConfig(tmpdir());
     expect(result).toBeUndefined();
   });
@@ -73,8 +73,8 @@ describe("loadConfig", () => {
     expect(result).toBeUndefined();
   });
 
-  it("should load config from env-typegen.config.mjs", async () => {
-    const configPath = path.join(dir, "env-typegen.config.mjs");
+  it("should load config from dotenv-codegen.config.mjs", async () => {
+    const configPath = path.join(dir, "dotenv-codegen.config.mjs");
     await writeFile(
       configPath,
       `export default { input: ".env.example", format: false };\n`,
@@ -85,8 +85,8 @@ describe("loadConfig", () => {
     expect(config).toEqual({ input: ".env.example", format: false });
   });
 
-  it("should load config with array input from env-typegen.config.mjs", async () => {
-    const configPath = path.join(dir, "env-typegen.config.mjs");
+  it("should load config with array input from dotenv-codegen.config.mjs", async () => {
+    const configPath = path.join(dir, "dotenv-codegen.config.mjs");
     await writeFile(
       configPath,
       `export default { input: [".env.example", ".env.local.example"] };\n`,
@@ -97,22 +97,22 @@ describe("loadConfig", () => {
     expect(config).toEqual({ input: [".env.example", ".env.local.example"] });
   });
 
-  it("should find env-typegen.config.ts", async () => {
-    const configPath = path.join(dir, "env-typegen.config.ts");
+  it("should find dotenv-codegen.config.ts", async () => {
+    const configPath = path.join(dir, "dotenv-codegen.config.ts");
     await writeFile(configPath, `export default { input: ".env.example" };\n`, "utf8");
 
     const config = await loadConfig(dir);
     expect(config).toEqual({ input: ".env.example" });
   });
 
-  it("should prefer env-typegen.config.mjs over .js when both exist", async () => {
+  it("should prefer dotenv-codegen.config.mjs over .js when both exist", async () => {
     await writeFile(
-      path.join(dir, "env-typegen.config.js"),
+      path.join(dir, "dotenv-codegen.config.js"),
       `export default { input: "js-input.env" };\n`,
       "utf8",
     );
     await writeFile(
-      path.join(dir, "env-typegen.config.mjs"),
+      path.join(dir, "dotenv-codegen.config.mjs"),
       `export default { input: ".env.example", format: false };\n`,
       "utf8",
     );

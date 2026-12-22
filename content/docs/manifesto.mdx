@@ -1,6 +1,6 @@
 ---
 title: Manifesto
-description: Why env-typegen exists, what problems it solves, and what it intentionally does not try to be.
+description: Why dotenv-codegen exists, what problems it solves, and what it intentionally does not try to be.
 ---
 
 ## Configuration should be checked, not guessed
@@ -8,7 +8,7 @@ description: Why env-typegen exists, what problems it solves, and what it intent
 Environment variables are infrastructure contracts, not incidental strings.
 When contracts are scattered across `.env.example`, runtime checks, and tribal knowledge, teams ship risk.
 
-env-typegen exists to make configuration explicit, typed, and enforceable.
+dotenv-codegen exists to make configuration explicit, typed, and enforceable.
 
 ## Our principles
 
@@ -25,14 +25,14 @@ env-typegen exists to make configuration explicit, typed, and enforceable.
 3. Check each environment before it is deployed.
 4. Compare environments to find drift.
 
-## What env-typegen is not
+## What dotenv-codegen is not
 
 - It is not a secrets manager.
 - It is not a deployment orchestrator.
 - It is not a replacement for cloud IAM or vault tooling.
 - It does not sync variables with a provider.
 
-env-typegen focuses on contract correctness and drift detection.
+dotenv-codegen focuses on contract correctness and drift detection.
 
 ## Adoption model
 
@@ -43,5 +43,5 @@ env-typegen focuses on contract correctness and drift detection.
 
 ## Promise to users
 
-If your team defines environment contracts clearly, env-typegen will keep the generated artifacts, validation logic, and CI signals aligned.
+If your team defines environment contracts clearly, dotenv-codegen will keep the generated artifacts, validation logic, and CI signals aligned.
 That alignment is the foundation for safer releases.

@@ -11,9 +11,8 @@ Stop using those commands, even with a copy that is already installed.
 
 ### Package name
 
-The package is now `dotenv-codegen`. `@xlameiro/env-typegen` is removed from npm once 0.4.0 is out, so
-installing it fails. The command is still `env-typegen`, and the configuration and contract files
-keep their names.
+The package, its command and its configuration file are now called `dotenv-codegen`.
+`@xlameiro/env-typegen` is removed from npm once 0.4.0 is out, so installing it fails.
 
 ```bash
 npm uninstall @xlameiro/env-typegen
@@ -23,20 +22,31 @@ npm uninstall @xlameiro/env-typegen
 npm install -D dotenv-codegen
 ```
 
-Replace the name in the `import` of your configuration, contract and plugins, and in every
-`npx @xlameiro/env-typegen` of your scripts and CI.
+| Before                      | Now                       |
+| --------------------------- | ------------------------- |
+| `@xlameiro/env-typegen`     | `dotenv-codegen`          |
+| The command `env-typegen`   | `dotenv-codegen`          |
+| `env-typegen.config.*`      | `dotenv-codegen.config.*` |
+| The type `EnvTypegenConfig` | `DotenvCodegenConfig`     |
+| The type `EnvTypegenPlugin` | `DotenvCodegenPlugin`     |
+
+Change it in the scripts of your `package.json` and in CI too. `npx env-typegen` without the scope
+runs a package of someone else.
+
+`env.contract.*` keeps its name. A configuration file with the old name is an error, so it is never
+ignored without notice.
 
 ### Commands
 
-| Removed              | Use instead                                              |
-| -------------------- | -------------------------------------------------------- |
-| `verify`             | `env-typegen check` and `env-typegen diff`               |
-| `doctor`             | `env-typegen check` and `env-typegen diff`               |
-| `pull`               | The CLI of your provider, for example `vercel env pull`  |
-| `plan`               | `env-typegen diff` between two files                     |
-| `sync-preview`       | `env-typegen diff` between your file and the pulled one  |
-| `sync-apply`         | The CLI of your provider. env-typegen never writes to it |
-| `confirmation-token` | Nothing. It only served `sync-apply`                     |
+| Removed              | Use instead                                                 |
+| -------------------- | ----------------------------------------------------------- |
+| `verify`             | `dotenv-codegen check` and `dotenv-codegen diff`            |
+| `doctor`             | `dotenv-codegen check` and `dotenv-codegen diff`            |
+| `pull`               | The CLI of your provider, for example `vercel env pull`     |
+| `plan`               | `dotenv-codegen diff` between two files                     |
+| `sync-preview`       | `dotenv-codegen diff` between your file and the pulled one  |
+| `sync-apply`         | The CLI of your provider. dotenv-codegen never writes to it |
+| `confirmation-token` | Nothing. It only served `sync-apply`                        |
 
 In CI, replace `verify` with both commands:
 
@@ -123,7 +133,7 @@ If another formatter changes the generated file, `--check` fails: exclude the fi
 
 ### Configuration
 
-env-typegen stops with an error that names these keys if your configuration still sets them.
+dotenv-codegen stops with an error that names these keys if your configuration still sets them.
 
 | Removed              | What to do                                                            |
 | -------------------- | --------------------------------------------------------------------- |

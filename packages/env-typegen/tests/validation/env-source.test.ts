@@ -7,7 +7,7 @@ import { loadEnvSource } from "../../src/validation/env-source.js";
 
 describe("loadEnvSource", () => {
   it("should read values like the parser and warn about ignored lines", async () => {
-    const dir = await mkdtemp(path.join(tmpdir(), "env-typegen-env-source-"));
+    const dir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-env-source-"));
     const filePath = path.join(dir, ".env");
     await writeFile(
       filePath,

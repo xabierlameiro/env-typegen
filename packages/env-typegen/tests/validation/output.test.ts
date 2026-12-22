@@ -95,7 +95,7 @@ describe("emitValidationReport", () => {
       return true;
     });
 
-    const tempDir = await mkdtemp(path.join(tmpdir(), "env-typegen-output-"));
+    const tempDir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-output-"));
     const outputFile = path.join(tempDir, "reports", "validation.json");
 
     await emitValidationReport({

@@ -9,7 +9,7 @@ const CONTENT = 'export type Foo={a:string;b:"x"}';
 let dir: string;
 
 beforeEach(async () => {
-  dir = await mkdtemp(path.join(tmpdir(), "env-typegen-format-"));
+  dir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-format-"));
 });
 
 afterEach(async () => {

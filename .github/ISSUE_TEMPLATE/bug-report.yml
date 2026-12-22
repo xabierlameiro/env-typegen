@@ -48,7 +48,7 @@ body:
     attributes:
       label: Area
       options:
-        - env-typegen package (CLI or API)
+        - dotenv-codegen package (CLI or API)
         - Documentation site
     validations:
       required: true
@@ -56,7 +56,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: env-typegen version
+      label: dotenv-codegen version
       description: Output of `npx dotenv-codegen --version`, or the version in your package.json.
       placeholder: e.g. 0.3.0
     validations:
