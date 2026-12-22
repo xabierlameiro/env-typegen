@@ -127,10 +127,11 @@ describe("startWatch", () => {
   it("should ignore other files, and its own output", async () => {
     await write(".env.example", "FIRST=1\n");
     await start(".env.example");
-    const count = messages.length;
     await write("other.txt", "x");
     await new Promise((resolve) => setTimeout(resolve, 600));
-    expect(messages).toHaveLength(count);
+    // macOS can notify late that .env.example was created, so only the names matter.
+    const changes = messages.filter((message) => message.endsWith(" changed."));
+    expect(changes.join("\n")).not.toMatch(/other\.txt|env\.ts/);
   });
 
   it("should stop", async () => {
