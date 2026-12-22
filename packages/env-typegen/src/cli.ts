@@ -12,7 +12,7 @@ import {
   readJsonMode,
 } from "./commands.js";
 import { CONFIG_FILE_NAMES, loadCommandConfig, type GeneratorName } from "./config.js";
-import { locateContract } from "./contract.js";
+import { CONTRACT_FILE_NAMES, EXAMPLE_FILE_NAMES, locateContract } from "./contract.js";
 import { EXIT, ProblemError } from "./errors.js";
 import { generationHint } from "./generation-hint.js";
 import { readOutputOptions, toJson, toWorkflowCommand } from "./output.js";
@@ -149,13 +149,13 @@ async function resolveOptions(values: GenerateValues, cwd: string): Promise<RunG
     generators = ["declaration"];
   }
 
-  const shouldFormat = values["no-format"] === true ? false : (fileConfig?.format ?? true);
+  const format = values["no-format"] === true ? false : fileConfig?.format;
   return {
     ...(contract === undefined ? { input: paths } : { contract }),
     output,
     cwd,
     generators,
-    format: shouldFormat,
+    ...(format !== undefined && { format }),
     stdout: values.stdout ?? false,
     dryRun: values["dry-run"] ?? false,
     silent: values.silent ?? false,
@@ -186,10 +186,18 @@ async function runGenerateCommand(argv: readonly string[], cwd: string): Promise
   const options = await resolveOptions(values, cwd);
   if (values.watch === true) {
     const names = values.config === undefined ? CONFIG_FILE_NAMES : [values.config];
-    startWatch({
+    const toPaths = (list: readonly string[]) => list.map((name) => path.resolve(cwd, name));
+    const { silent = false } = values;
+    const stop = await startWatch({
       runOptions: options,
-      configPaths: names.map((name) => path.resolve(cwd, name)),
-      reload: () => resolveOptions(values, cwd),
+      configPaths: toPaths(names),
+      candidates: toPaths([...CONTRACT_FILE_NAMES, ...EXAMPLE_FILE_NAMES]),
+      cwd,
+      // Without saying again which configuration it uses.
+      reload: async () => ({ ...(await resolveOptions({ ...values, silent: true }, cwd)), silent }),
+    });
+    process.once("SIGINT", () => {
+      void stop().then(() => log("Watcher stopped."));
     });
     return EXIT.ok;
   }

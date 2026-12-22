@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 
 import type { InferenceRule } from "./inferrer/rules.js";
+import { MissingFileError } from "./errors.js";
 import { parseEnvFileContent } from "./parser/env-parser.js";
 import type { ParsedEnvFile } from "./parser/types.js";
 import { applyContractPlugins, type EnvTypegenPlugin } from "./plugins.js";
@@ -13,7 +14,7 @@ import { warn } from "./utils/logger.js";
 import { emitParserWarnings } from "./utils/parser-warnings.js";
 
 /** Contract files, in the order in which they are searched. */
-const CONTRACT_FILE_NAMES = [
+export const CONTRACT_FILE_NAMES = [
   "env.contract.ts",
   "env.contract.mts",
   "env.contract.mjs",
@@ -21,7 +22,7 @@ const CONTRACT_FILE_NAMES = [
 ] as const;
 
 /** Env files that a contract can be deduced from, in the order in which they are searched. */
-const EXAMPLE_FILE_NAMES = [".env.example", ".env.example.local", ".env"] as const;
+export const EXAMPLE_FILE_NAMES = [".env.example", ".env.example.local", ".env"] as const;
 
 const MODULE_EXTENSIONS = new Set([".ts", ".mts", ".mjs", ".js", ".cjs"]);
 
@@ -66,7 +67,7 @@ function findFirst(cwd: string, names: readonly string[]): string | undefined {
 
 function contractFile(filePath: string, cwd: string, option: string): ContractSource[] {
   const resolved = path.resolve(cwd, filePath);
-  if (!existsSync(resolved)) throw new Error(`Contract file not found: ${resolved}`);
+  if (!existsSync(resolved)) throw new MissingFileError("Contract file", resolved);
   if (!MODULE_EXTENSIONS.has(path.extname(resolved))) {
     throw new Error(
       `${option} expects a contract file such as env.contract.mjs, and got ${filePath}. ` +
@@ -79,7 +80,7 @@ function contractFile(filePath: string, cwd: string, option: string): ContractSo
 function exampleFiles(input: string | string[], cwd: string): ContractSource[] {
   return [input].flat().map((item) => {
     const resolved = path.resolve(cwd, item);
-    if (!existsSync(resolved)) throw new Error(`File not found: ${resolved}`);
+    if (!existsSync(resolved)) throw new MissingFileError("File", resolved);
     return { kind: "example", path: resolved };
   });
 }

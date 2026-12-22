@@ -35,10 +35,6 @@ async function exists(filePath: string): Promise<boolean> {
 }
 
 describe("cli integration", () => {
-  beforeAll(() => {
-    spawnSync("pnpm", ["build"], { cwd: PACKAGE_ROOT, stdio: "pipe" });
-  });
-
   let dir: string;
 
   afterEach(async () => {
@@ -197,6 +193,17 @@ describe("TypeScript contract and configuration", () => {
     expect(status).toBe(2);
     expect(stderr).toContain("TypeScript support is disabled");
     expect(stderr).toContain(".mjs");
+  });
+});
+
+describe("a package.json with commonjs", () => {
+  it("should say how to load a TypeScript contract", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "env-typegen-int-cjs-"));
+    await writeFile(path.join(dir, "package.json"), '{ "type": "commonjs" }');
+    await writeFile(path.join(dir, "env.contract.ts"), "export default { vars: [] };\n");
+    const { stderr } = spawnSync("node", [DIST_CLI], { cwd: dir, encoding: "utf8" });
+    expect(stderr).toContain("Rename it to .mts");
+    await rm(dir, { recursive: true, force: true });
   });
 });
 

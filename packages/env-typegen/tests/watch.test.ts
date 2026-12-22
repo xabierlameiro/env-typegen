@@ -1,258 +1,192 @@
+import { mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type * as pipelineModule from "../src/pipeline.js";
-import type * as loggerModule from "../src/utils/logger.js";
+import { CONFIG_FILE_NAMES, loadCommandConfig } from "../src/config.js";
+import { CONTRACT_FILE_NAMES, EXAMPLE_FILE_NAMES, locateContract } from "../src/contract.js";
+import type { RunGenerateOptions } from "../src/pipeline.js";
 import { startWatch } from "../src/watch.js";
 
-const { watchMock, runGenerateMock, reloadMock, logMock, errorMock } = vi.hoisted(() => ({
-  watchMock: vi.fn(),
-  runGenerateMock: vi.fn<(...args: unknown[]) => Promise<void>>(),
-  reloadMock: vi.fn<() => Promise<pipelineModule.RunGenerateOptions>>(),
-  logMock: vi.fn<(message: string) => void>(),
-  errorMock: vi.fn<(message: string) => void>(),
-}));
+/** Runs with real files, because what matters is what each system notifies. */
+let dir: string;
+let messages: string[];
+let stop: (() => Promise<void>) | undefined;
 
-vi.mock("chokidar", () => ({
-  watch: watchMock,
-}));
+const file = (name: string) => path.join(dir, name);
+const write = (name: string, content: string) => writeFile(file(name), content);
+const contract = (name: string) =>
+  `export default { vars: [{ name: "${name}", expectedType: "string", required: true }] };`;
 
-vi.mock("../src/pipeline.js", async (importOriginal) => {
-  const actualModule = await importOriginal<typeof pipelineModule>();
-  return {
-    ...actualModule,
-    runGenerate: runGenerateMock,
-  };
+beforeEach(async () => {
+  dir = await realpath(await mkdtemp(path.join(tmpdir(), "env-typegen-watch-")));
+  messages = [];
+  vi.spyOn(console, "error").mockImplementation((text) => void messages.push(String(text)));
 });
 
-vi.mock("../src/utils/logger.js", async (importOriginal) => {
-  const actualModule = await importOriginal<typeof loggerModule>();
-  return {
-    ...actualModule,
-    log: logMock,
-    error: errorMock,
-  };
+afterEach(async () => {
+  await stop?.();
+  stop = undefined;
+  vi.restoreAllMocks();
+  await rm(dir, { recursive: true, force: true });
 });
 
-type WatchCallback = (eventPath: string) => void;
-
-type WatcherHarness = {
-  onMock: ReturnType<typeof vi.fn>;
-  closeMock: ReturnType<typeof vi.fn>;
-  addMock: ReturnType<typeof vi.fn>;
-  unwatchMock: ReturnType<typeof vi.fn>;
-  on: (eventName: string, callback: WatchCallback) => WatcherHarness;
-  close: () => Promise<void>;
-  emit: (eventName: string, eventPath: string) => void;
-};
-
-const watcherHarnesses: WatcherHarness[] = [];
-let sigintHandler: (() => void) | undefined;
-
-async function waitForDebounceWindow(): Promise<void> {
-  await new Promise<void>((resolve) => {
-    setTimeout(resolve, 250);
-  });
-}
-
-async function waitForPendingPromises(): Promise<void> {
-  await new Promise<void>((resolve) => {
-    setImmediate(resolve);
-  });
-}
-
-function createRunOptions(): pipelineModule.RunGenerateOptions {
-  return {
-    input: ".env.example",
-    output: "env.generated.ts",
-    generators: ["typescript"],
-    format: true,
+/** Starts like the CLI does, without its command line. */
+async function start(): Promise<void> {
+  const resolve = async (): Promise<RunGenerateOptions> => {
+    const config = (await loadCommandConfig(undefined, dir))?.config;
+    const [source] = locateContract({
+      cwd: dir,
+      schemaFile: config?.schemaFile,
+      configInput: config?.input,
+    });
+    return {
+      ...(source?.kind === "contract" ? { contract: source.path } : { input: source?.path ?? "" }),
+      output: file("env.ts"),
+      generators: ["typescript"],
+      cwd: dir,
+    };
   };
-}
-
-function createWatcherHarness(): WatcherHarness {
-  const callbacksByEvent = new Map<string, WatchCallback[]>();
-  const closeMock = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
-  const watcherHarness = {} as WatcherHarness;
-  const onMock = vi.fn((eventName: string, callback: WatchCallback) => {
-    const callbacks = callbacksByEvent.get(eventName) ?? [];
-    callbacks.push(callback);
-    callbacksByEvent.set(eventName, callbacks);
-    return watcherHarness;
+  stop = await startWatch({
+    runOptions: await resolve(),
+    configPaths: CONFIG_FILE_NAMES.map((name) => file(name)),
+    candidates: [...CONTRACT_FILE_NAMES, ...EXAMPLE_FILE_NAMES].map((name) => file(name)),
+    cwd: dir,
+    reload: resolve,
   });
-
-  Object.assign(watcherHarness, {
-    onMock,
-    closeMock,
-    addMock: vi.fn(),
-    unwatchMock: vi.fn(),
-    on: onMock as unknown as WatcherHarness["on"],
-    close: closeMock,
-    emit: (eventName: string, eventPath: string) => {
-      const callbacks = callbacksByEvent.get(eventName) ?? [];
-      for (const callback of callbacks) {
-        callback(eventPath);
-      }
-    },
-  });
-
-  return watcherHarness;
 }
 
-function getWatcherHarness(index: number): WatcherHarness {
-  const watcherHarness = watcherHarnesses[index];
-  if (watcherHarness === undefined) {
-    throw new Error(`Watcher at index ${String(index)} was not created`);
-  }
-  return watcherHarness;
-}
+const waitForOutput = (text: string) =>
+  vi.waitFor(
+    async () => expect(await readFile(file("env.ts"), "utf8"), messages.join("\n")).toContain(text),
+    5000,
+  );
 
-const CONFIG_PATH = "/workspace/env-typegen.config.ts";
-
-function start(runOptions = createRunOptions()): void {
-  startWatch({ runOptions, configPaths: [CONFIG_PATH], reload: reloadMock });
-}
+const waitForMessage = (text: string) =>
+  vi.waitFor(() => expect(messages.join("\n")).toContain(text), 5000);
 
 describe("startWatch", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    watcherHarnesses.length = 0;
-    sigintHandler = undefined;
+  it("should generate when it starts and after a change", async () => {
+    await write(".env.example", "FIRST=1\n");
+    await start();
+    await waitForOutput("FIRST");
+    expect(messages.at(-1)).toBe("Watching .env.example for changes...");
 
-    watchMock.mockImplementation(() => {
-      const watcherHarness = createWatcherHarness();
-      watcherHarnesses.push(watcherHarness);
-      return {
-        on: watcherHarness.on,
-        close: watcherHarness.close,
-        add: watcherHarness.addMock,
-        unwatch: watcherHarness.unwatchMock,
-      };
-    });
-
-    runGenerateMock.mockResolvedValue(undefined);
-    reloadMock.mockResolvedValue(createRunOptions());
-
-    vi.spyOn(process, "on").mockImplementation(((
-      eventName: string,
-      listener: (..._args: never[]) => void,
-    ) => {
-      if (eventName === "SIGINT") {
-        sigintHandler = listener as () => void;
-      }
-      return process;
-    }) as unknown as typeof process.on);
-
-    vi.spyOn(process, "exit").mockImplementation(
-      ((_code?: string | number | null | undefined) => undefined as never) as typeof process.exit,
-    );
+    await write(".env.example", "SECOND=1\n");
+    await waitForOutput("SECOND");
+    expect(messages.join("\n")).toContain(".env.example changed.");
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
+  it("should notice every time that an editor replaces the file", async () => {
+    await write(".env.example", "FIRST=1\n");
+    await start();
+
+    await rm(file(".env.example"));
+    await write(".env.example", "SECOND=1\n");
+    await waitForOutput("SECOND");
+
+    await write("draft", "THIRD=1\n");
+    await rename(file("draft"), file(".env.example"));
+    await waitForOutput("THIRD");
+
+    await rm(file(".env.example"));
+    await waitForMessage("No input file found");
+    await write(".env.example", "FOURTH=1\n");
+    await waitForOutput("FOURTH");
   });
 
-  it("should run once immediately and register input/config watchers", () => {
-    const inputPaths = [".env.example", ".env.local.example"];
-    const runOptions = { ...createRunOptions(), input: inputPaths };
+  it("should keep the last valid output while the contract has an error", async () => {
+    await write("env.contract.mjs", contract("FIRST"));
+    await start();
+    await waitForOutput("FIRST");
 
-    start(runOptions);
+    await write("env.contract.mjs", "export default {");
+    await waitForMessage("Could not load");
+    await waitForOutput("FIRST");
 
-    expect(logMock).toHaveBeenCalledWith(
-      "Watching .env.example, .env.local.example for changes...",
-    );
-    expect(runGenerateMock).toHaveBeenCalledTimes(1);
-    expect(runGenerateMock).toHaveBeenCalledWith(runOptions);
-
-    expect(watchMock).toHaveBeenCalledTimes(2);
-    expect(watchMock).toHaveBeenNthCalledWith(1, inputPaths, {
-      persistent: true,
-      ignoreInitial: true,
-    });
-
-    expect(watchMock).toHaveBeenNthCalledWith(2, [CONFIG_PATH], {
-      persistent: true,
-      ignoreInitial: true,
-    });
-
-    const inputWatcher = getWatcherHarness(0);
-    expect(inputWatcher.onMock).toHaveBeenCalledWith("add", expect.any(Function));
-    expect(inputWatcher.onMock).toHaveBeenCalledWith("change", expect.any(Function));
-    expect(inputWatcher.onMock).toHaveBeenCalledWith("unlink", expect.any(Function));
-
-    const configWatcher = getWatcherHarness(1);
-    expect(configWatcher.onMock).toHaveBeenCalledWith("add", expect.any(Function));
-    expect(configWatcher.onMock).toHaveBeenCalledWith("change", expect.any(Function));
+    await write("env.contract.mjs", contract("SECOND"));
+    await waitForOutput("SECOND");
   });
 
-  it("should debounce input changes and report generation errors", async () => {
-    runGenerateMock
-      .mockResolvedValueOnce(undefined)
-      .mockRejectedValueOnce(new Error("input failed"));
-
-    start();
-
-    const inputWatcher = getWatcherHarness(0);
-    inputWatcher.emit("change", "/tmp/.env.example");
-    inputWatcher.emit("change", "/tmp/.env.local.example");
-
-    expect(runGenerateMock).toHaveBeenCalledTimes(1);
-    await waitForDebounceWindow();
-
-    expect(logMock).toHaveBeenCalledWith("/tmp/.env.local.example changed, regenerating...");
-    expect(runGenerateMock).toHaveBeenCalledTimes(2);
-    expect(errorMock).toHaveBeenCalledWith("input failed");
+  it("should start with an error in the content", async () => {
+    await write("env.contract.mjs", "export default {");
+    await start();
+    await waitForMessage("Could not load");
+    await write("env.contract.mjs", contract("FIXED"));
+    await waitForOutput("FIXED");
   });
 
-  it("should stringify non-Error values from the initial run", async () => {
-    runGenerateMock.mockRejectedValueOnce({ reason: "initial failure" });
+  it("should watch what a new configuration says", async () => {
+    await write(".env.example", "FIRST=1\n");
+    await start();
 
-    start();
-    await Promise.resolve();
+    await write("env-typegen.config.mjs", "export default { inputs: 1 };");
+    await waitForMessage("Did you mean `input`?");
+    // The directory does not exist yet.
+    await write("env-typegen.config.mjs", 'export default { input: "later/other.env" };');
+    await waitForMessage("File not found");
+    await mkdir(file("later"));
+    await write("later/other.env", "OTHER=1\n");
+    await waitForOutput("OTHER");
+    await write("later/other.env", "CHANGED=1\n");
+    await waitForOutput("CHANGED");
 
-    expect(errorMock).toHaveBeenCalledWith('{"reason":"initial failure"}');
+    await rm(file("env-typegen.config.mjs"));
+    await waitForOutput("FIRST");
   });
 
-  it("should generate and watch what the new configuration says", async () => {
-    const reloaded = { ...createRunOptions(), input: undefined, contract: "env.contract.mjs" };
-    reloadMock.mockResolvedValue(reloaded as unknown as pipelineModule.RunGenerateOptions);
-    runGenerateMock
-      .mockResolvedValueOnce(undefined)
-      .mockRejectedValueOnce({ reason: "regen failed" });
-    start();
-
-    getWatcherHarness(1).emit("change", CONFIG_PATH);
-    await waitForDebounceWindow();
-
-    expect(logMock).toHaveBeenCalledWith(`Config file ${CONFIG_PATH} changed, reloading...`);
-    expect(runGenerateMock).toHaveBeenLastCalledWith(reloaded);
-    expect(runGenerateMock).toHaveBeenCalledTimes(2);
-    expect(errorMock).toHaveBeenCalledWith('{"reason":"regen failed"}');
-    expect(getWatcherHarness(0).unwatchMock).toHaveBeenCalledWith([".env.example"]);
-    expect(getWatcherHarness(0).addMock).toHaveBeenCalledWith(["env.contract.mjs"]);
+  it("should use a contract from when it is created until it is removed", async () => {
+    await write(".env.example", "EXAMPLE=1\n");
+    await start();
+    await write("env.contract.mjs", contract("CONTRACT"));
+    await waitForOutput("CONTRACT");
+    await rm(file("env.contract.mjs"));
+    await waitForOutput("EXAMPLE");
   });
 
-  it("should report config reload failures", async () => {
-    reloadMock.mockRejectedValueOnce(new Error("reload failed"));
+  it("should notice a directory that is replaced", async () => {
+    await write("env-typegen.config.mjs", 'export default { input: "conf/a.env" };');
+    await mkdir(file("conf"));
+    await write("conf/a.env", "FIRST=1\n");
+    await start();
 
-    start();
-
-    const configWatcher = getWatcherHarness(1);
-    configWatcher.emit("add", "/workspace/env-typegen.config.ts");
-    await waitForDebounceWindow();
-
-    expect(errorMock).toHaveBeenCalledWith("Failed to reload config: reload failed");
+    for (const name of ["SECOND", "THIRD"]) {
+      await rm(file("conf"), { recursive: true });
+      await mkdir(file("conf"));
+      await write("conf/a.env", `${name}=1\n`);
+      await waitForOutput(name);
+      await write("conf/a.env", `${name}_AGAIN=1\n`);
+      await waitForOutput(`${name}_AGAIN`);
+    }
   });
 
-  it("should close both watchers and exit on SIGINT", async () => {
-    start();
+  it("should load a CommonJS contract again", async () => {
+    const commonJs = (name: string) => contract(name).replace("export default", "module.exports =");
+    await write("package.json", '{ "type": "commonjs" }');
+    await write("env.contract.js", commonJs("FIRST"));
+    await start();
+    await waitForOutput("FIRST");
+    await write("env.contract.js", commonJs("SECOND"));
+    await waitForOutput("SECOND");
+  });
 
-    expect(sigintHandler).toBeTypeOf("function");
-    sigintHandler?.();
-    await waitForPendingPromises();
+  it("should ignore other files, and its own output", async () => {
+    await write(".env.example", "FIRST=1\n");
+    await start();
+    await write("other.txt", "x");
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    // macOS can notify late that .env.example was created, so only the names matter.
+    const changes = messages.filter((message) => message.endsWith(" changed."));
+    expect(changes.join("\n")).not.toMatch(/other\.txt|env\.ts/);
+  });
 
-    expect(getWatcherHarness(0).closeMock).toHaveBeenCalledTimes(1);
-    expect(getWatcherHarness(1).closeMock).toHaveBeenCalledTimes(1);
-    expect(logMock).toHaveBeenCalledWith("Watcher stopped.");
-    expect(vi.mocked(process.exit)).toHaveBeenCalledWith(0);
+  it("should stop", async () => {
+    await write(".env.example", "FIRST=1\n");
+    await start();
+    const { mtimeMs } = await stat(file("env.ts"));
+    await stop?.();
+    await write(".env.example", "SECOND=1\n");
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect((await stat(file("env.ts"))).mtimeMs).toBe(mtimeMs);
   });
 });

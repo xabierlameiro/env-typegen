@@ -1,12 +1,11 @@
-import path from "node:path";
-
 import { isDeclaredInProcessEnv } from "./generators/variable-model.js";
 import type { PlannedOutput } from "./pipeline.js";
+import { relativePath } from "./utils/relative-path.js";
 
 /** Code that uses the generated file. Each line compiles as printed. */
 export function generationHint(output: PlannedOutput, cwd: string): string[] {
-  const relativePath = path.relative(cwd, output.path).replaceAll("\\", "/");
-  const specifier = JSON.stringify(`./${relativePath.replace(/\.ts$/, "")}`);
+  const outputPath = relativePath(cwd, output.path);
+  const specifier = JSON.stringify(`./${outputPath.replace(/\.ts$/, "")}`);
 
   switch (output.generator) {
     case "typescript":

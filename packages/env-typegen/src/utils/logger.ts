@@ -1,12 +1,13 @@
-// Use default import from picocolors — it is a CJS-only module.
-// Named ESM imports (`import { green } from "picocolors"`) resolve in the
-// bundled CLI build (noExternal inlines it), but fail at runtime in the
-// unbundled library build (dist/index.js) because Node.js cannot find named
-// exports on a CJS module.  Default import + destructuring works in both.
-import pc from "picocolors";
-const { green, red, yellow } = pc;
+import { styleText } from "node:util";
 
 // Messages go to stderr, so that stdout is only the result of the command.
+
+type Color = "green" | "red" | "yellow";
+
+/** Without colors when stderr is not a terminal or `NO_COLOR` is set. */
+function paint(color: Color, text: string): string {
+  return styleText(color, text, { stream: process.stderr });
+}
 
 /** Prints a plain informational message to stderr. */
 export function log(message: string): void {
@@ -15,15 +16,15 @@ export function log(message: string): void {
 
 /** Prints a yellow ⚠ warning message to stderr. */
 export function warn(message: string): void {
-  console.warn(yellow(`⚠ ${message}`));
+  console.warn(paint("yellow", `⚠ ${message}`));
 }
 
 /** Prints a red ✖ error message to stderr. */
 export function error(message: string): void {
-  console.error(red(`✖ ${message}`));
+  console.error(paint("red", `✖ ${message}`));
 }
 
 /** Prints a green ✔ success message to stderr. */
 export function success(message: string): void {
-  console.error(green(`✔ ${message}`));
+  console.error(paint("green", `✔ ${message}`));
 }

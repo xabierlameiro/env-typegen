@@ -27,6 +27,7 @@ import { error, log, warn } from "./utils/logger.js";
 import { type EnvSource, validateSources } from "./validation/engine.js";
 import { loadEnvSource } from "./validation/env-source.js";
 import { emitValidationReport } from "./validation/output.js";
+import { relativePath } from "./utils/relative-path.js";
 
 type ValidationCommand = "check" | "diff";
 
@@ -78,7 +79,7 @@ function locateSingleContract(
   });
   const [source] = sources;
   if (source === undefined || sources.length > 1) {
-    const names = sources.map((item) => path.relative(cwd, item.path));
+    const names = sources.map((item) => relativePath(cwd, item.path));
     throw new Error(
       `There are several inputs, and each one is a contract. Choose one with --input: ${names.join(", ")}`,
     );
@@ -106,7 +107,7 @@ async function prepareContext(values: CommonValues, cwd: string): Promise<Contex
     plugins,
     ...(config?.inferenceRules !== undefined && { inferenceRules: config.inferenceRules }),
   });
-  log(`Contract: ${path.relative(cwd, contractSource.path)}`);
+  log(`Contract: ${relativePath(cwd, contractSource.path)}`);
   return { cwd, config, contractSource, contract, plugins };
 }
 
@@ -123,10 +124,6 @@ async function readCloudSource(
   };
 }
 
-function toDisplayPath(file: string, cwd: string): string {
-  return path.relative(cwd, path.resolve(cwd, file)).replaceAll("\\", "/");
-}
-
 /** Reads and combines env files. The last one wins. */
 async function readFiles(files: readonly string[], cwd: string): Promise<EnvSource> {
   const entries: [string, string][] = [];
@@ -134,7 +131,7 @@ async function readFiles(files: readonly string[], cwd: string): Promise<EnvSour
   const locations = new Map<string, { file: string; line: number }>();
   for (const file of files) {
     const loaded = await loadEnvSource(path.resolve(cwd, file));
-    const displayPath = toDisplayPath(file, cwd);
+    const displayPath = relativePath(cwd, file);
     entries.push(...Object.entries(loaded.values));
     for (const name of loaded.secrets) secrets.add(name);
     for (const [name, line] of loaded.lines) locations.set(name, { file: displayPath, line });
@@ -146,7 +143,7 @@ async function readFiles(files: readonly string[], cwd: string): Promise<EnvSour
     kind: "file",
     secrets,
     locations,
-    ...(file !== undefined && files.length === 1 && { file: toDisplayPath(file, cwd) }),
+    ...(file !== undefined && files.length === 1 && { file: relativePath(cwd, file) }),
   };
 }
 
@@ -154,7 +151,7 @@ function warnWhenSelfValidating({ contractSource, cwd }: Context, files: readonl
   if (contractSource.kind !== "example") return;
   if (!files.some((file) => path.resolve(cwd, file) === contractSource.path)) return;
   warn(
-    `${path.relative(cwd, contractSource.path)} is both the contract and the environment, so little can fail. ` +
+    `${relativePath(cwd, contractSource.path)} is both the contract and the environment, so little can fail. ` +
       "Create a .env.example with the variables that your app needs.",
   );
 }
@@ -183,7 +180,7 @@ function listTargets(values: DiffValues, { config, cwd }: Context): string[] {
     return [...new Set(targets.filter((item) => item !== ""))];
   }
   if (config?.diffTargets !== undefined) {
-    return [...new Set(config.diffTargets.map((item) => path.relative(cwd, item)))];
+    return [...new Set(config.diffTargets.map((item) => relativePath(cwd, item)))];
   }
   return [".env", ".env.production"].filter((item) => existsSync(path.resolve(cwd, item)));
 }

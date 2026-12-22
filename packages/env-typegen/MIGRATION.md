@@ -95,6 +95,15 @@ A plugin with `transformContract` receives and returns the new format.
 - Node.js 22.18 or later is needed, or 24 or later.
 - An unknown option in the configuration, or one with a wrong type, is an error. It used to be ignored.
 
+### Formatting
+
+Prettier is no longer installed with this package. The output is formatted with the Prettier of your
+project and its configuration, or not at all if there is none, so generate once after upgrading.
+`format: true` in the configuration is now an error without Prettier. Remove it to use Prettier only when
+it is installed.
+
+If another formatter changes the generated file, `--check` fails: exclude the file from it.
+
 ### Configuration
 
 env-typegen stops with an error that names these keys if your configuration still sets them.

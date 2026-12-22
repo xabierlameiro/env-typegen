@@ -111,11 +111,13 @@ jobs:
         run: pnpm build
 
   env-typegen-matrix:
-    name: env-typegen (Node ${{ matrix.node }})
-    runs-on: ubuntu-latest
+    name: env-typegen (Node ${{ matrix.node }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
         node: ["22.18", 22, 24]
 
     steps:
@@ -134,35 +136,23 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Lint env-typegen
+        if: runner.os == 'Linux'
         run: pnpm --filter @xlameiro/env-typegen lint
 
       - name: Type-check env-typegen
+        if: runner.os == 'Linux'
         run: pnpm --filter @xlameiro/env-typegen type-check
 
       - name: Test env-typegen with coverage
+        # Builds first. tests/package.test.ts installs what npm would publish in an empty project.
         run: pnpm --filter @xlameiro/env-typegen test:coverage
 
-      - name: Build env-typegen
-        run: pnpm --filter @xlameiro/env-typegen build
-
-      - name: Smoke test the packed package
-        # Installs the tarball that npm would publish into an empty project, so a broken
-        # `files`, `exports` or `bin` entry fails here and not for users.
-        shell: bash
-        run: |
-          pnpm --filter @xlameiro/env-typegen pack --pack-destination "$RUNNER_TEMP"
-          mkdir "$RUNNER_TEMP/smoke"
-          cd "$RUNNER_TEMP/smoke"
-          npm init -y > /dev/null
-          npm install --no-audit --no-fund "$RUNNER_TEMP"/xlameiro-env-typegen-*.tgz
-          printf 'PORT=3000\nDATABASE_URL=postgres://localhost/db\n' > .env.example
-          npx --no-install env-typegen --version
-          npx --no-install env-typegen --input .env.example --output env.ts
-          grep -q "DATABASE_URL" env.ts
-          node --input-type=module -e "await import('@xlameiro/env-typegen')"
-          node -e "require('@xlameiro/env-typegen')"
+      - name: Check the exports and types of the package
+        if: runner.os == 'Linux'
+        run: pnpm --filter @xlameiro/env-typegen check:package
 
       - name: Upload coverage to Codecov
+        if: runner.os == 'Linux'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: packages/env-typegen/coverage/lcov.info

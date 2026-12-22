@@ -109,7 +109,7 @@ export const GENERATE_OPTIONS = {
     value: "<mode>",
     description: "augment writes env.d.ts instead",
   },
-  "no-format": { type: "boolean", description: "Do not format the output with Prettier" },
+  "no-format": { type: "boolean", description: "Do not use the Prettier of the project" },
   stdout: { type: "boolean", description: "Print the code instead of writing it" },
   "dry-run": { type: "boolean", description: "List the files without writing them" },
   watch: { type: "boolean", short: "w", description: "Generate again on every change" },

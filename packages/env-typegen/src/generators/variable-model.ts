@@ -134,11 +134,23 @@ export function processEnvInterface(models: readonly VariableModel[]): string[] 
 const TYPE_SCHEMAS: Partial<Record<SchemaType, { name: string; declaration: string }>> = {
   number: {
     name: "numberText",
-    declaration: `const numberText = z.string().regex(${String(NUMBER_RE)}, "Expected a decimal number").transform(Number);`,
+    declaration: [
+      "const numberText = z",
+      "  .string()",
+      `  .regex(${String(NUMBER_RE)}, "Expected a decimal number")`,
+      "  .transform(Number);",
+    ].join("\n"),
   },
   url: {
     name: "urlText",
-    declaration: `const urlText = z.string().refine((value) => ${String(URL_RE)}.test(value) && URL.canParse(value), "Expected a URL with its scheme");`,
+    declaration: [
+      "const urlText = z",
+      "  .string()",
+      "  .refine(",
+      `    (value) => ${String(URL_RE)}.test(value) && URL.canParse(value),`,
+      '    "Expected a URL with its scheme",',
+      "  );",
+    ].join("\n"),
   },
   email: {
     name: "emailText",
@@ -180,7 +192,9 @@ export function missingValueSuffix({ defaultValue, isOptional }: VariableModel):
 /** Zod expression that validates the variable once an empty value counts as missing. */
 export function toSchemaExpression(model: VariableModel): string {
   const { schemaType, enumValues, constraints } = model;
-  if (schemaType === "enum") return `z.enum(${JSON.stringify(enumValues)})`;
+  if (schemaType === "enum") {
+    return `z.enum([${enumValues.map((value) => JSON.stringify(value)).join(", ")}])`;
+  }
   if (schemaType === "boolean") return "z.stringbool()";
   const base = TYPE_SCHEMAS[schemaType]?.name ?? "z.string()";
   if (schemaType !== "number") return base;

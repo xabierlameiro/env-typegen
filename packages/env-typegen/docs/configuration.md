@@ -9,7 +9,6 @@ export default defineConfig({
   input: ".env.example",
   output: "env.generated.ts",
   generators: ["typescript", "zod"],
-  format: true,
   schemaFile: "env.contract.mjs",
   diffTargets: [".env", ".env.example", ".env.production"],
   plugins: ["./plugins/custom-validator.mjs"],
