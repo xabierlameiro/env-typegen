@@ -25,8 +25,6 @@
     "analyze": "ANALYZE=true SKIP_ENV_VALIDATION=true next build",
     "knip": "knip",
     "prepare": "husky",
-    "changeset": "pnpm --filter @xlameiro/env-typegen changeset",
-    "version-packages": "pnpm --filter @xlameiro/env-typegen changeset version",
     "release": "pnpm --filter @xlameiro/env-typegen release",
     "vercel": "npx vercel --prod",
     "vercel:preview": "npx vercel"
@@ -85,7 +83,6 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@changesets/cli": "^3.2.0",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@next/bundle-analyzer": "^16.5.3",

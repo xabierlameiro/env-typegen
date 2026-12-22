@@ -46,17 +46,6 @@ pnpm build
 Husky runs lint-staged, ESLint and the type check on each commit. CI runs both gates on
 every pull request.
 
-## Changesets
-
-A change to the package that users will notice needs a changeset:
-
-```bash
-pnpm changeset
-```
-
-Commit the generated `.changeset/*.md` file with your change. Docs, tests and CI changes
-do not need one.
-
 ## Commit messages
 
 [Conventional Commits](https://www.conventionalcommits.org/), checked by commitlint:
@@ -69,6 +58,10 @@ docs: update contributing guide
 
 - Subject line of 72 characters or fewer, no trailing period
 - Body lines of 100 characters or fewer
+
+Pull requests are squash-merged, so the title follows the same format. It becomes the commit on
+`main`, decides the next version of the package and is its changelog entry: `fix:` is a patch,
+`feat:` a minor, and `!` marks a breaking change. Other types do not start a release.
 
 ## Pull requests
 

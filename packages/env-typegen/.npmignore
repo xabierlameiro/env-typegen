@@ -15,7 +15,6 @@ playwright.config.ts
 # CI and agent tooling
 .github/
 .copilot/
-.changeset/
 playwright/
 
 # Lockfiles and workspace files

@@ -132,14 +132,25 @@ CI runs these same checks on every push and pull request.
 
 ## Releasing
 
-This project uses [Changesets](https://github.com/changesets/changesets) for release management.
+Releases are automatic, with [release-please](https://github.com/googleapis/release-please):
 
-1. **Create a changeset** for your PR:
-   ```bash
-   pnpm changeset
-   ```
-   Follow the prompts to select the bump type (`patch`, `minor`, `major`) and write a summary.
-2. **Commit the generated `.changeset/*.md` file** alongside your code changes.
-3. When the PR is merged, the maintainer runs `pnpm changeset version` to bump `package.json` and update `CHANGELOG.md`, and merges that to `main`. The release workflow then publishes to npm with provenance and creates the GitHub Release.
+1. A `fix:` or `feat:` pull request that changes the package is merged to `main`.
+2. release-please opens, or updates, a pull request with the next version and its changelog.
+3. Merging that pull request creates the tag and the GitHub Release, and publishes to npm with provenance.
+
+While the version is 0.x, a breaking change (`feat!:`) bumps the minor.
+
+To write several changelog entries, or a longer one, add this to the description of the pull request
+before merging it:
+
+```text
+BEGIN_COMMIT_OVERRIDE
+fix: first entry
+
+fix: second entry
+END_COMMIT_OVERRIDE
+```
+
+If the publish fails after the tag is created, run the Release workflow by hand with that tag.
 
 You do **not** need to manually edit `CHANGELOG.md` or `package.json` version fields.
