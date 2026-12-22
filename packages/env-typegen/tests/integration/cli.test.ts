@@ -1,4 +1,5 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -232,12 +233,12 @@ describe("process of the built CLI", () => {
     expect(run(...args).status).toBe(status);
   });
 
-  it("should not fail when the reader closes the pipe", () => {
-    const command = 'node "$0" check --env large.env | head -1; exit "${PIPESTATUS[0]}"';
-    const { status, stderr } = spawnSync("bash", ["-c", command, DIST_CLI], {
-      cwd: dir,
-      encoding: "utf8",
-    });
+  it("should not fail when the reader closes the pipe", async () => {
+    const child = spawn("node", [DIST_CLI, "check", "--env", "large.env"], { cwd: dir });
+    let stderr = "";
+    child.stderr.on("data", (chunk) => (stderr += String(chunk)));
+    child.stdout.once("data", () => child.stdout.destroy());
+    const [status] = (await once(child, "close")) as [number];
     expect(status).toBe(0);
     expect(stderr).not.toContain("EPIPE");
   });
