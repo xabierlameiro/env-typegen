@@ -1,6 +1,5 @@
 // CLI entry point — shebang (#!/usr/bin/env node) is injected by tsup banner config.
-import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { readFile, unlink } from "node:fs/promises";
+import { existsSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -17,7 +16,15 @@ import {
   type EnvTypegenConfig,
   type GeneratorName,
 } from "./config.js";
-import { runGenerate, type RunGenerateOptions } from "./pipeline.js";
+import { generationHint } from "./generation-hint.js";
+import { parseEnvFile } from "./parser/env-parser.js";
+import {
+  emitOutputs,
+  type PlannedOutput,
+  planOutputs,
+  type RunGenerateOptions,
+} from "./pipeline.js";
+import { checkOutputs } from "./sync-check.js";
 import { error, log, success } from "./utils/logger.js";
 import { runValidationCommand } from "./validation-command.js";
 import { startWatch } from "./watch.js";
@@ -55,7 +62,7 @@ const HELP_TEXT = [
   "  -g, --generator <name>  Alias for --format (backward compatible)",
   "      --no-format         Skip Prettier formatting",
   "  -m, --mode augment      Write env.d.ts augmentation instead (no migration needed)",
-  "      --check             Exit 1 if src/env.ts is out of sync with source file",
+  "      --check             Exit 1 if an output is missing or out of sync, without writing",
   "  -w, --watch             Watch for changes and regenerate",
   "  -v, --version           Print version",
   "  -h, --help              Show this help",
@@ -88,26 +95,6 @@ function findInputInFallbackChain(cwd: string): string | undefined {
   for (const candidate of ENV_INPUT_FALLBACK_CHAIN) {
     const resolved = path.resolve(cwd, candidate);
     if (existsSync(resolved)) return resolved;
-  }
-  return undefined;
-}
-
-/** Counts non-comment, non-blank lines that contain `=` (rough env variable count). */
-function countEnvVars(content: string): number {
-  return content.split("\n").filter((line) => {
-    const trimmed = line.trim();
-    return trimmed.length > 0 && !trimmed.startsWith("#") && trimmed.includes("=");
-  }).length;
-}
-
-/** Returns the key of the first non-comment variable in an env file, or `undefined`. */
-function getFirstVarName(content: string): string | undefined {
-  for (const line of content.split("\n")) {
-    const trimmed = line.trim();
-    if (trimmed.length > 0 && !trimmed.startsWith("#")) {
-      const eqIndex = trimmed.indexOf("=");
-      if (eqIndex > 0) return trimmed.slice(0, eqIndex).trim();
-    }
   }
   return undefined;
 }
@@ -171,8 +158,6 @@ function applyConfigPaths(config: EnvTypegenConfig, configDir: string): EnvTypeg
 
 type ResolvedInput = {
   input: string | string[];
-  isZeroArgMode: boolean;
-  inputContent: string | undefined;
 };
 
 /**
@@ -187,7 +172,7 @@ function resolveInput(
 ): ResolvedInput {
   const explicit = cliInput ?? configInput;
   if (explicit !== undefined) {
-    return { input: explicit, isZeroArgMode: false, inputContent: undefined };
+    return { input: explicit };
   }
 
   const detected = findInputInFallbackChain(cwd);
@@ -204,117 +189,46 @@ function resolveInput(
     process.exit(1);
   }
 
-  const inputContent = readFileSync(detected, "utf8");
-  const count = countEnvVars(inputContent);
+  const count = parseEnvFile(detected).vars.length;
   const displayPath = path.relative(cwd, detected);
   success(`Found ${displayPath} (${count} variable${count === 1 ? "" : "s"})`);
-  return { input: detected, isZeroArgMode: true, inputContent };
+  return { input: detected };
 }
 
-/**
- * Strip lines that are expected to differ between two otherwise identical
- * generated files — currently just the ISO timestamp comment emitted by the
- * TypeScript generator's header.
- */
-function normalizeForComparison(content: string): string {
-  return content
-    .split("\n")
-    .filter((line) => !line.trimStart().startsWith("// Generated at:"))
-    .join("\n")
-    .trim();
+/** The command that was run, without `--check`, ready to paste in a shell. */
+function toRegenerateCommand(argv: readonly string[]): string {
+  const args = argv
+    .filter((arg) => arg !== "--check")
+    .map((arg) =>
+      /^[\w@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", String.raw`'\''`)}'`,
+    );
+  return ["npx @xlameiro/env-typegen", ...args].join(" ");
 }
 
-/**
- * Simple sync-check: compares the currently on-disk output file to what would
- * be generated from the input right now. Exits 0 if in sync, 1 if not.
- *
- * This is distinct from the `check` subcommand (which requires an explicit
- * contract file). The `--check` flag is the zero-config CI gate: "is my
- * generated env.ts current?"
- */
-async function runSyncCheck(options: RunGenerateOptions, outputPath: string): Promise<void> {
-  // Read what's on disk  first; if it doesn't exist we can exit immediately
-  let onDisk: string;
-  try {
-    onDisk = await readFile(outputPath, "utf8");
-  } catch {
-    error(`${path.relative(process.cwd(), outputPath)} does not exist yet.`);
-    log("");
-    log("  Fix: run npx @xlameiro/env-typegen to generate it.");
-    process.exit(1);
-    return; // unreachable — process.exit is stubbed in tests
-  }
+/** Drives the final generate/check/watch dispatch and the usage hint. */
+async function dispatchGenerate(
+  params: { shouldWatch: boolean; isCheck: boolean; showHint: boolean; cwd: string },
+  options: RunGenerateOptions,
+  argv: readonly string[],
+): Promise<void> {
+  const { shouldWatch, isCheck, showHint, cwd } = params;
 
-  // Generate fresh content to a temp file alongside the real output, then
-  // compare. Using a file avoids monkey-patching console.log (which is
-  // fragile under Vitest spies).
-  const tmpPath = `${outputPath}.check.tmp`;
-  try {
-    await runGenerate({ ...options, stdout: false, dryRun: false, silent: true, output: tmpPath });
-  } catch {
-    await unlink(tmpPath).catch(() => undefined);
-    throw new Error("env-typegen: failed to re-generate for --check comparison");
-  }
-  const generated = await readFile(tmpPath, "utf8");
-  await unlink(tmpPath).catch(() => undefined);
-
-  if (normalizeForComparison(generated) === normalizeForComparison(onDisk)) {
-    success(`${path.relative(process.cwd(), outputPath)} is up to date.`);
+  // --check never writes, so it wins over --watch.
+  if (shouldWatch && !isCheck) {
+    startWatch({ inputPath: options.input, runOptions: options });
     return;
   }
 
-  const inputDisplay = Array.isArray(options.input)
-    ? (options.input[0] ?? "")
-    : (options.input ?? "");
-  error(
-    `${path.relative(process.cwd(), outputPath)} is out of sync with ${path.relative(process.cwd(), inputDisplay)}.`,
-  );
-  log("");
-  log("  Fix: run npx @xlameiro/env-typegen to regenerate.");
-  process.exit(1);
-}
+  const outputs = await planOutputs(isCheck ? { ...options, dryRun: false } : options);
+  if (isCheck) {
+    const regenerateCommand = toRegenerateCommand(argv);
+    if (!(await checkOutputs(outputs, { cwd, regenerateCommand }))) process.exit(1);
+    return;
+  }
 
-/** Drives the final generate/check/watch dispatch and the zero-arg hint. */
-async function dispatchGenerate(
-  params: {
-    shouldWatch: boolean;
-    isCheck: boolean;
-    isDryRun: boolean;
-    useStdout: boolean;
-    isSilent: boolean;
-    isAugmentMode: boolean;
-    isZeroArgMode: boolean;
-    input: string | string[];
-    output: string;
-    cwd: string;
-    zeroArgInputContent: string | undefined;
-  },
-  options: RunGenerateOptions,
-): Promise<void> {
-  const {
-    shouldWatch,
-    isCheck,
-    isDryRun,
-    useStdout,
-    isSilent,
-    isAugmentMode,
-    isZeroArgMode,
-    input,
-    output,
-    cwd,
-    zeroArgInputContent,
-  } = params;
-
-  if (shouldWatch) {
-    startWatch({ inputPath: input, runOptions: options });
-  } else if (isCheck) {
-    await runSyncCheck(options, output);
-  } else {
-    await runGenerate(options);
-    if (isZeroArgMode && !isDryRun && !useStdout && !isSilent && !isAugmentMode) {
-      const content = zeroArgInputContent ?? readFileSync(input as string, "utf8");
-      printGenerationHint(cwd, output, content);
-    }
+  await emitOutputs(outputs, options);
+  if (showHint) {
+    for (const output of outputs) printGenerationHint(cwd, output);
   }
 }
 
@@ -329,17 +243,12 @@ async function dispatchSubcommand(argv: string[]): Promise<boolean> {
   return false;
 }
 
-/** Prints the before/after usage hint after a successful zero-arg generation. */
-function printGenerationHint(cwd: string, output: string, inputContent: string): void {
-  const firstVar = getFirstVarName(inputContent);
-  const importPath = `./${path.relative(cwd, output).replace(/\.ts$/, "").replaceAll("\\", "/")}`;
+/** Prints how to use a file that was just generated. */
+function printGenerationHint(cwd: string, output: PlannedOutput): void {
+  const lines = generationHint(output, cwd);
+  if (lines.length === 0) return;
   log("");
-  if (firstVar !== undefined) {
-    log(`  Before:  process.env.${firstVar}  // string | undefined`);
-    log(`  After:   env.${firstVar}          // string  \u2713`);
-    log("");
-  }
-  log(`  Import:  import { env } from '${importPath}'`);
+  for (const line of lines) log(`  ${line}`);
 }
 
 type ValidationSubcommand = "check" | "diff" | "doctor" | "verify";
@@ -539,11 +448,7 @@ export async function runCli(
 
   // Merge: CLI flags take precedence over config file values
   const cliInput = values.input?.length ? values.input : undefined;
-  const {
-    input,
-    isZeroArgMode,
-    inputContent: zeroArgInputContent,
-  } = resolveInput(cliInput, fileConfig?.input, cwd);
+  const { input } = resolveInput(cliInput, fileConfig?.input, cwd);
 
   // Resolve output path (always absolute, anchored to cwd for testability)
   const defaultOutput = isAugmentMode ? DEFAULT_AUGMENT_OUTPUT : DEFAULT_OUTPUT;
@@ -577,17 +482,11 @@ export async function runCli(
     {
       shouldWatch,
       isCheck: values.check === true,
-      isDryRun,
-      useStdout,
-      isSilent,
-      isAugmentMode,
-      isZeroArgMode,
-      input,
-      output,
+      showHint: !isDryRun && !useStdout && !isSilent,
       cwd,
-      zeroArgInputContent,
     },
     options,
+    normalizedArgv,
   );
 }
 

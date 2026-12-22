@@ -60,7 +60,7 @@ describe("runGenerate", () => {
 
     const content = await readFile(output, "utf8");
     expect(content).toContain("PORT");
-    expect(content).toContain("z.coerce.number");
+    expect(content).toContain("numberText");
   });
 
   it("should write t3 env config to the output file", async () => {
@@ -506,7 +506,7 @@ describe("runCli", () => {
     expect(output).toContain("2 variables");
   });
 
-  it("should print before/after import hint for zero-arg invocation", async () => {
+  it("should only suggest what the generated file offers", async () => {
     await writeFile(path.join(dir, ".env.example"), "API_KEY=placeholder\n");
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
 
@@ -514,8 +514,7 @@ describe("runCli", () => {
 
     const output = logSpy.mock.calls.map((c) => String(c[0])).join("\n");
     expect(output).toContain("process.env.API_KEY");
-    expect(output).toContain("env.API_KEY");
-    expect(output).toContain("import { env }");
+    expect(output).not.toContain("import");
   });
 
   // ---------------------------------------------------------------------------

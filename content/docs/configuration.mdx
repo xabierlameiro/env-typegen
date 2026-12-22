@@ -177,11 +177,26 @@ backward-compatible alias for existing scripts.
 | `--stdout`    |       | Write output to stdout instead of a file       |
 | `--dry-run`   |       | Preview output without writing files           |
 | `--no-format` |       | Skip Prettier formatting of output             |
+| `--mode`      | `-m`  | `augment` writes `env.d.ts` instead            |
+| `--check`     |       | Exit `1` if an output is missing or outdated   |
 | `--silent`    | `-s`  | Suppress success logs                          |
 | `--watch`     | `-w`  | Re-generate on file changes                    |
 | `--config`    | `-c`  | Path to config file                            |
 | `--version`   | `-v`  | Print version                                  |
 | `--help`      | `-h`  | Show help                                      |
+
+### `--check`
+
+Compares the files that the same command would write with the ones on disk, without writing
+anything. Pass it the same options that you generate with:
+
+```bash
+env-typegen -f ts -f zod -o src/env.ts --check
+env-typegen --mode augment --check
+```
+
+It lists every file that is missing or different and the names of the variables that changed.
+CRLF line endings are accepted.
 
 ## Validation command flags (`check`, `diff`, `doctor`, `verify`)
 

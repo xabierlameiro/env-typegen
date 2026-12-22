@@ -1,5 +1,6 @@
 import type { EnvVarType } from "../parser/types.js";
 import type { InferenceRule } from "./rules.js";
+import { matchesType } from "../value-rules.js";
 import { inferenceRules } from "./rules.js";
 
 type InferTypeOptions = {
@@ -11,17 +12,29 @@ type InferTypeOptions = {
   extraRules?: InferenceRule[];
 };
 
+/** `0034600` and integers beyond 2^53 lose information as numbers: they are identifiers. */
+function isLossyNumber(value: string): boolean {
+  if (/^[+-]?0\d/.test(value)) return true;
+  return /^[+-]?\d+$/.test(value) && !Number.isSafeInteger(Number(value));
+}
+
+/** A name such as `DEBUG` only suggests a type. The example value has to agree with it. */
+function contradictsExample(type: EnvVarType, value: string): boolean {
+  if (value.length === 0) return false;
+  return !matchesType(type, value) || (type === "number" && isLossyNumber(value));
+}
+
 const sortedRules = [...inferenceRules].sort((left, right) => left.priority - right.priority);
 
 export function inferType(key: string, value: string, options?: InferTypeOptions): EnvVarType {
   const extra = options?.extraRules;
-  const rules =
-    extra && extra.length > 0
-      ? [...extra].sort((a, b) => a.priority - b.priority).concat(sortedRules)
-      : sortedRules;
+  const customRule = [...(extra ?? [])]
+    .sort((left, right) => left.priority - right.priority)
+    .find((rule) => rule.match(key, value));
+  if (customRule !== undefined) return customRule.type;
 
-  for (const rule of rules) {
-    if (rule.match(key, value)) {
+  for (const rule of sortedRules) {
+    if (rule.match(key, value) && !contradictsExample(rule.type, value)) {
       return rule.type;
     }
   }

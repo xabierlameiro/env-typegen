@@ -47,44 +47,46 @@ describe("generateZodSchema", () => {
     it("should use z.string() for a plain string var", () => {
       const parsed = parseEnvFileContent("NODE_ENV=development", "/test.env");
       const output = generateZodSchema(parsed);
-      expect(output).toContain("NODE_ENV: z.string(),");
+      expect(output).toContain("NODE_ENV: z.preprocess(emptyAsUndefined, z.string()),");
     });
 
-    it("should use z.coerce.number() for a number var", () => {
+    it("should use numberText.pipe(z.number()) for a number var", () => {
       const parsed = parseEnvFileContent("PORT=3000", "/test.env");
       const output = generateZodSchema(parsed);
-      expect(output).toContain("PORT: z.coerce.number(),");
+      expect(output).toContain(
+        "PORT: z.preprocess(emptyAsUndefined, numberText.pipe(z.number())),",
+      );
     });
 
-    it("should use z.coerce.boolean() for a boolean var", () => {
+    it("should use z.stringbool() for a boolean var", () => {
       const parsed = parseEnvFileContent("DEBUG=true", "/test.env");
       const output = generateZodSchema(parsed);
-      expect(output).toContain("DEBUG: z.coerce.boolean(),");
+      expect(output).toContain("DEBUG: z.preprocess(emptyAsUndefined, z.stringbool()),");
       expect(output).not.toContain('.transform((v) => v === "true")');
     });
 
-    it("should use z.url() for a url var", () => {
+    it("should use urlText for a url var", () => {
       const parsed = parseEnvFileContent("APP_URL=https://example.com", "/test.env");
       const output = generateZodSchema(parsed);
-      expect(output).toContain("APP_URL: z.url(),");
+      expect(output).toContain("APP_URL: z.preprocess(emptyAsUndefined, urlText),");
     });
 
-    it("should use z.email() for an email var", () => {
+    it("should use emailText for an email var", () => {
       const parsed = parseEnvFileContent("SMTP_FROM=noreply@example.com", "/test.env");
       const output = generateZodSchema(parsed);
-      expect(output).toContain("SMTP_FROM: z.email(),");
+      expect(output).toContain("SMTP_FROM: z.preprocess(emptyAsUndefined, emailText),");
     });
 
-    it("should use z.string() for a semver var", () => {
+    it("should use the semver check for a semver var", () => {
       const parsed = parseEnvFileContent("APP_VERSION=1.0.0", "/test.env");
       const output = generateZodSchema(parsed);
-      expect(output).toContain("APP_VERSION: z.string(),");
+      expect(output).toContain("APP_VERSION: z.preprocess(emptyAsUndefined, semverText),");
     });
 
-    it("should use z.string() for a json var", () => {
+    it("should use the JSON check for a json var", () => {
       const parsed = parseEnvFileContent('FLAGS={"analytics":true}', "/test.env");
       const output = generateZodSchema(parsed);
-      expect(output).toContain("FLAGS: z.string(),");
+      expect(output).toContain("FLAGS: z.preprocess(emptyAsUndefined, jsonText),");
     });
   });
 
@@ -92,28 +94,32 @@ describe("generateZodSchema", () => {
     it("should append .optional() for an optional var with unknown type", () => {
       const parsed = parseEnvFileContent("AUTH_SECRET=", "/test.env");
       const output = generateZodSchema(parsed);
-      expect(output).toContain("AUTH_SECRET: z.string().optional(),");
+      expect(output).toContain(
+        "AUTH_SECRET: z.preprocess(emptyAsUndefined, z.string().optional()),",
+      );
     });
 
     it("should append .optional() for an optional number var", () => {
       const content = "# @type number\nOPT_PORT=";
       const parsed = parseEnvFileContent(content, "/test.env");
       const output = generateZodSchema(parsed);
-      expect(output).toContain("OPT_PORT: z.coerce.number().optional(),");
+      expect(output).toContain(
+        "OPT_PORT: z.preprocess(emptyAsUndefined, numberText.pipe(z.number()).optional()),",
+      );
     });
 
     it("should append .optional() after url for an optional url var", () => {
       const content = "# @type url\nOPT_URL=";
       const parsed = parseEnvFileContent(content, "/test.env");
       const output = generateZodSchema(parsed);
-      expect(output).toContain("OPT_URL: z.url().optional(),");
+      expect(output).toContain("OPT_URL: z.preprocess(emptyAsUndefined, urlText.optional()),");
     });
 
     it("should NOT append .optional() for a required var with a value", () => {
       const parsed = parseEnvFileContent("DATABASE_URL=postgresql://localhost/db", "/test.env");
       const output = generateZodSchema(parsed);
-      expect(output).not.toContain("DATABASE_URL: z.url().optional()");
-      expect(output).toContain("DATABASE_URL: z.url(),");
+      expect(output).not.toContain("DATABASE_URL: urlText.optional()");
+      expect(output).toContain("DATABASE_URL: z.preprocess(emptyAsUndefined, urlText),");
     });
   });
 
@@ -123,15 +129,15 @@ describe("generateZodSchema", () => {
       const parsed = parseEnvFileContent(content, "/test.env");
       // PORT infers as 'number' but @type string overrides
       const output = generateZodSchema(parsed);
-      expect(output).toContain("PORT: z.string(),");
-      expect(output).not.toContain("z.coerce.number()");
+      expect(output).toContain("PORT: z.preprocess(emptyAsUndefined, z.string()),");
+      expect(output).not.toContain("numberText.pipe(z.number())");
     });
 
     it("should use annotatedType url for a var that looks like a string", () => {
       const content = ["# @type url", "ENDPOINT=not-yet-set"].join("\n");
       const parsed = parseEnvFileContent(content, "/test.env");
       const output = generateZodSchema(parsed);
-      expect(output).toContain("ENDPOINT: z.url(),");
+      expect(output).toContain("ENDPOINT: z.preprocess(emptyAsUndefined, urlText),");
     });
   });
 

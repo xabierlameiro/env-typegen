@@ -19,10 +19,10 @@ describe("generateTypeScriptTypes", () => {
       expect(output).toContain("// Source: test.env");
     });
 
-    it("should include a Generated at ISO timestamp", () => {
+    it("should not include a date", () => {
       const parsed = parseEnvFileContent("KEY=value", "/test.env");
       const output = generateTypeScriptTypes(parsed);
-      expect(output).toMatch(/\/\/ Generated at: \d{4}-\d{2}-\d{2}T/);
+      expect(output).not.toMatch(/\d{4}-\d{2}-\d{2}|Generated at/);
     });
   });
 
@@ -30,7 +30,9 @@ describe("generateTypeScriptTypes", () => {
     it("should emit the NodeJS namespace and ProcessEnv interface", () => {
       const parsed = parseEnvFileContent("KEY=value", "/test.env");
       const output = generateTypeScriptTypes(parsed);
-      expect(output).toContain("declare namespace NodeJS {");
+      expect(output).toContain(
+        "declare global {\n  namespace NodeJS {\n    interface ProcessEnv {",
+      );
       expect(output).toContain("  interface ProcessEnv {");
     });
 
@@ -63,9 +65,9 @@ describe("generateTypeScriptTypes", () => {
     });
 
     it("should not add a coercion hint for plain string vars", () => {
-      const parsed = parseEnvFileContent("NODE_ENV=development", "/test.env");
+      const parsed = parseEnvFileContent("APP_NAME=demo", "/test.env");
       const output = generateTypeScriptTypes(parsed);
-      expect(output).toContain("readonly NODE_ENV: string;");
+      expect(output).toContain("readonly APP_NAME: string;");
       expect(output).not.toContain("// coerce");
     });
 

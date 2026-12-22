@@ -167,6 +167,50 @@ jobs:
           flags: env-typegen
           fail_ci_if_error: false
 
+  generated-output:
+    # Compiles and runs what the generators write, with the oldest and the newest versions
+    # that the package supports.
+    name: Generated output (TypeScript ${{ matrix.typescript }}, Zod ${{ matrix.zod }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { typescript: "5.4", zod: "4.0.0", t3: "0.13.0" }
+          - { typescript: "5.4", zod: "4", t3: "latest" }
+          - { typescript: "6", zod: "4", t3: "latest" }
+          - { typescript: "7", zod: "4", t3: "latest" }
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install the versions to test
+        run: |
+          mkdir "$RUNNER_TEMP/toolchain"
+          cd "$RUNNER_TEMP/toolchain"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund \
+            typescript@${{ matrix.typescript }} zod@${{ matrix.zod }} \
+            @t3-oss/env-nextjs@${{ matrix.t3 }} @types/node@22
+
+      - name: Compile and run the generated output
+        run: |
+          COMPILE_TOOLCHAIN_DIR="$RUNNER_TEMP/toolchain" \
+            pnpm --filter @xlameiro/env-typegen exec vitest run tests/generators/compiled-output.test.ts
+
   e2e:
     name: E2E Tests
     runs-on: ubuntu-latest

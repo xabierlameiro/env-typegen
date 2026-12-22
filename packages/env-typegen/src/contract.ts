@@ -6,6 +6,7 @@ import type { EnvVarType } from "./parser/types.js";
 import { parseEnvFile } from "./parser/env-parser.js";
 import type { EnvContract as LegacyEnvContract, EnvContractEntry } from "./schema/schema-model.js";
 import type { EnvContract, EnvContractVariable, Expected } from "./validation/types.js";
+import { emitParserWarnings } from "./utils/parser-warnings.js";
 
 type LoadValidationContractOptions = {
   fallbackExamplePath: string;
@@ -127,6 +128,7 @@ function convertLegacyContract(contract: LegacyEnvContract): EnvContract {
 
 function buildContractFromExample(examplePath: string): EnvContract {
   const parsed = parseEnvFile(examplePath);
+  emitParserWarnings(parsed);
   const variables: Record<string, EnvContractVariable> = {};
 
   for (const variable of parsed.vars) {

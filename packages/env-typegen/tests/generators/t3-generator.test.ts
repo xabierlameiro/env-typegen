@@ -84,35 +84,35 @@ describe("generateT3Env", () => {
       expect(output).toContain("TOKEN: z.string(),");
     });
 
-    it("should use z.coerce.number() for a number var", () => {
+    it("should use numberText.pipe(z.number()) for a number var", () => {
       const parsed = parseEnvFileContent("PORT=3000", "/test.env");
       const output = generateT3Env(parsed);
-      expect(output).toContain("PORT: z.coerce.number(),");
+      expect(output).toContain("PORT: numberText.pipe(z.number()),");
     });
 
-    it("should use z.coerce.boolean() for a boolean var (not .transform)", () => {
+    it("should use z.stringbool() for a boolean var", () => {
       const parsed = parseEnvFileContent("DEBUG=true", "/test.env");
       const output = generateT3Env(parsed);
-      expect(output).toContain("DEBUG: z.coerce.boolean(),");
+      expect(output).toContain("DEBUG: z.stringbool(),");
       expect(output).not.toContain("transform");
     });
 
-    it("should use z.url() for a url var", () => {
+    it("should use urlText for a url var", () => {
       const parsed = parseEnvFileContent("DATABASE_URL=postgres://localhost/db", "/test.env");
       const output = generateT3Env(parsed);
-      expect(output).toContain("DATABASE_URL: z.url(),");
+      expect(output).toContain("DATABASE_URL: urlText,");
     });
 
-    it("should use z.email() for an email var", () => {
+    it("should use emailText for an email var", () => {
       const parsed = parseEnvFileContent("SMTP_FROM=noreply@example.com", "/test.env");
       const output = generateT3Env(parsed);
-      expect(output).toContain("SMTP_FROM: z.email(),");
+      expect(output).toContain("SMTP_FROM: emailText,");
     });
 
-    it("should use z.string() for semver vars", () => {
+    it("should use the semver check for semver vars", () => {
       const parsed = parseEnvFileContent("APP_VERSION=1.0.0", "/test.env");
       const output = generateT3Env(parsed);
-      expect(output).toContain("APP_VERSION: z.string(),");
+      expect(output).toContain("APP_VERSION: semverText,");
     });
   });
 
@@ -120,7 +120,7 @@ describe("generateT3Env", () => {
     it("should append .optional() for vars with empty values", () => {
       const parsed = parseEnvFileContent("WEBHOOK_URL=", "/test.env");
       const output = generateT3Env(parsed);
-      expect(output).toContain("WEBHOOK_URL: z.url().optional(),");
+      expect(output).toContain("WEBHOOK_URL: urlText.optional(),");
     });
 
     it("should append .optional() after the Zod type for optional number var", () => {
@@ -173,8 +173,8 @@ describe("generateT3Env", () => {
       const content = "# @type boolean\nPORT=3000";
       const parsed = parseEnvFileContent(content, "/test.env");
       const output = generateT3Env(parsed);
-      expect(output).toContain("PORT: z.coerce.boolean(),");
-      expect(output).not.toContain("z.coerce.number()");
+      expect(output).toContain("PORT: z.stringbool(),");
+      expect(output).not.toContain("numberText.pipe(z.number())");
     });
   });
 });
