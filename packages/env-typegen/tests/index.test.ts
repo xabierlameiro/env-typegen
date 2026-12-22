@@ -31,8 +31,8 @@ describe("public API index", () => {
 
     expect(generatedTypescript).toContain("APP_URL");
     expect(generatedTypescript).toContain("APP_PORT");
-    expect(generatedZod).toContain("z.url()");
-    expect(generatedZod).toContain("z.coerce.number()");
+    expect(generatedZod).toContain("urlText");
+    expect(generatedZod).toContain("numberText");
   });
 
   it("should keep defineConfig as an identity helper", () => {

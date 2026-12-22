@@ -4,12 +4,18 @@ import { type GeneratorName, type InferenceRule } from "./config.js";
 import { generateDeclaration } from "./generators/declaration-generator.js";
 import { generateT3Env } from "./generators/t3-generator.js";
 import { generateTypeScriptTypes } from "./generators/typescript-generator.js";
+import {
+  isDeclaredInProcessEnv,
+  toVariableModels,
+  type VariableModel,
+} from "./generators/variable-model.js";
 import { generateZodSchema } from "./generators/zod-generator.js";
 import { parseEnvFileContent } from "./parser/env-parser.js";
 import type { ParsedEnvFile } from "./parser/types.js";
 import { readEnvFile, writeOutput } from "./utils/file.js";
 import { formatOutput } from "./utils/format.js";
-import { success, warn } from "./utils/logger.js";
+import { success } from "./utils/logger.js";
+import { emitParserWarnings } from "./utils/parser-warnings.js";
 
 /** Options accepted by the runGenerate pipeline. */
 export type RunGenerateOptions = {
@@ -82,48 +88,114 @@ function buildOutput(generator: GeneratorName, parsed: ParsedEnvFile): string {
   }
 }
 
-async function persistOutput(params: {
-  generated: string;
+/** A file that `generate` writes and `--check` compares. */
+export type PlannedOutput = {
   generator: GeneratorName;
-  outputPath: string;
-  isSingle: boolean;
-  stdout: boolean;
-  dryRun: boolean;
-  silent: boolean;
-}): Promise<void> {
-  const { generated, generator, outputPath, isSingle, stdout, dryRun, silent } = params;
+  path: string;
+  content: string;
+  variables: VariableModel[];
+};
 
-  if (stdout) {
-    if (isSingle) {
-      console.log(generated);
-    } else {
-      console.log(`// --- ${generator}:${outputPath} ---`);
-      console.log(generated);
+/** Compares enums as sets: the order of a union does not change its type. */
+function isSameProcessEnvType(left: VariableModel, right: VariableModel): boolean {
+  const toKey = ({ schemaType, enumValues }: VariableModel): string =>
+    schemaType === "enum" ? JSON.stringify([...new Set(enumValues)].toSorted()) : "string";
+  return toKey(left) === toKey(right);
+}
+
+/**
+ * Every input that declares a variable augments the same `process.env`, where two different
+ * declarations of one property do not compile.
+ */
+function assertCompatibleInputs(files: readonly ParsedEnvFile[]): void {
+  const seen = new Map<string, { filePath: string; model: VariableModel }>();
+  for (const parsed of files) {
+    for (const model of toVariableModels(parsed)) {
+      const other = seen.get(model.key);
+      if (other === undefined) {
+        seen.set(model.key, { filePath: parsed.filePath, model });
+      } else if (
+        isDeclaredInProcessEnv(model) &&
+        (!isSameProcessEnvType(other.model, model) || other.model.isOptional !== model.isOptional)
+      ) {
+        throw new Error(
+          `${model.key} is declared differently in ${other.filePath} and ${parsed.filePath}. ` +
+            "Give it the same type and the same @required or @optional in both files.",
+        );
+      }
     }
-    return;
   }
+}
 
-  if (dryRun) {
-    if (!silent) {
-      success(`Dry run: would write ${outputPath}`);
+function assertDistinctPaths(outputs: readonly PlannedOutput[]): void {
+  const paths = new Set<string>();
+  for (const output of outputs) {
+    if (paths.has(output.path)) {
+      throw new Error(
+        `Two inputs would write the same file, ${output.path}. Generate them separately.`,
+      );
     }
-    return;
-  }
-
-  await writeOutput(outputPath, generated);
-  if (!silent) {
-    success(`Generated ${outputPath}`);
+    paths.add(output.path);
   }
 }
 
 /**
- * Emit any parse-time warnings (e.g. `ENV_DUPLICATE_KEY`) via the warn logger.
- * Extracted from `runGenerate` to reduce its cognitive complexity.
+ * Calculates every output without touching the disk. Fails before anything is written when
+ * one of the inputs cannot be read or two of them are incompatible.
  */
-function emitParserWarnings(parsed: ParsedEnvFile): void {
-  if (parsed.warnings === undefined) return;
-  for (const w of parsed.warnings) {
-    warn(`[${w.code}] ${w.message}`);
+export async function planOutputs(options: RunGenerateOptions): Promise<PlannedOutput[]> {
+  const { input, output, generators, inferenceRules } = options;
+  const inputs = Array.isArray(input) ? input : [input];
+  const isSingle = generators.length === 1;
+
+  const files: ParsedEnvFile[] = [];
+  for (const inputPath of inputs) {
+    const parsed = parseEnvFileContent(
+      await readEnvFile(inputPath),
+      inputPath,
+      inferenceRules === undefined ? undefined : { inferenceRules },
+    );
+    emitParserWarnings(parsed);
+    files.push(parsed);
+  }
+  if (generators.includes("typescript") || generators.includes("declaration")) {
+    assertCompatibleInputs(files);
+  }
+
+  const outputs: PlannedOutput[] = [];
+  for (const parsed of files) {
+    const base = inputs.length > 1 ? deriveOutputBaseForInput(output, parsed.filePath) : output;
+    for (const generator of generators) {
+      const generated = buildOutput(generator, parsed);
+      outputs.push({
+        generator,
+        path: deriveOutputPath(base, generator, isSingle),
+        content:
+          options.format && options.dryRun !== true ? await formatOutput(generated) : generated,
+        variables: toVariableModels(parsed),
+      });
+    }
+  }
+  assertDistinctPaths(outputs);
+  return outputs;
+}
+
+/** Writes, prints or lists the outputs, depending on the options. */
+export async function emitOutputs(
+  outputs: readonly PlannedOutput[],
+  options: Pick<RunGenerateOptions, "generators" | "stdout" | "dryRun" | "silent">,
+): Promise<void> {
+  const { stdout = false, dryRun = false, silent = false } = options;
+  for (const { generator, path: outputPath, content } of outputs) {
+    if (stdout) {
+      if (options.generators.length > 1) console.log(`// --- ${generator}:${outputPath} ---`);
+      console.log(content);
+      continue;
+    }
+    if (!dryRun) await writeOutput(outputPath, content);
+    if (!silent) {
+      success(dryRun ? `Dry run: would write ${outputPath}` : `Generated ${outputPath}`);
+    }
   }
 }
 
@@ -134,47 +206,5 @@ function emitParserWarnings(parsed: ParsedEnvFile): void {
  * Exported for unit testing — call this directly rather than spawning a child process.
  */
 export async function runGenerate(options: RunGenerateOptions): Promise<void> {
-  const {
-    input,
-    output,
-    generators,
-    format: shouldFormat,
-    stdout = false,
-    dryRun = false,
-    silent = false,
-    inferenceRules,
-  } = options;
-  const inputs = Array.isArray(input) ? input : [input];
-  const hasMultipleInputs = inputs.length > 1;
-  const isSingle = generators.length === 1;
-
-  for (const inputPath of inputs) {
-    const outputBase = hasMultipleInputs ? deriveOutputBaseForInput(output, inputPath) : output;
-    const content = await readEnvFile(inputPath);
-    const parsed = parseEnvFileContent(
-      content,
-      inputPath,
-      inferenceRules === undefined ? undefined : { inferenceRules },
-    );
-
-    // Surface duplicate-key warnings detected during parsing.
-    emitParserWarnings(parsed);
-
-    for (const generator of generators) {
-      let generated = buildOutput(generator, parsed);
-      if (shouldFormat && !dryRun) {
-        generated = await formatOutput(generated);
-      }
-      const outputPath = deriveOutputPath(outputBase, generator, isSingle);
-      await persistOutput({
-        generated,
-        generator,
-        outputPath,
-        isSingle,
-        stdout,
-        dryRun,
-        silent,
-      });
-    }
-  }
+  await emitOutputs(await planOutputs(options), options);
 }

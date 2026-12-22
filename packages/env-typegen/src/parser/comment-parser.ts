@@ -22,6 +22,9 @@ export type CommentAnnotations = {
   /** true when the `@required` annotation is present in the comment block */
   isRequired: boolean;
 
+  /** true when the `@optional` annotation is present and `@required` is not */
+  isOptional?: boolean;
+
   /** Allowed literal values from a `@enum` annotation (comma-separated list) */
   enumValues?: string[];
 
@@ -50,9 +53,16 @@ function isEnvVarType(value: string): value is EnvVarType {
   return VALID_ENV_VAR_TYPES.has(value);
 }
 
+/** A comment line and its position in the env file. */
+export type CommentLine = { text: string; line: number };
+
+/** An annotation that was ignored, and why. */
+export type AnnotationIssue = { message: string; line: number };
+
 /** Internal mutable accumulator used while processing annotation lines. */
 type AnnotationState = {
   isRequired: boolean;
+  isOptional?: boolean;
   annotatedType?: EnvVarType;
   description?: string;
   enumValues?: string[];
@@ -62,65 +72,92 @@ type AnnotationState = {
   isSecret?: boolean;
 };
 
-function applyTypeAnnotation(state: AnnotationState, content: string): void {
-  const typeStr = content.slice("@type ".length).trim();
-  if (isEnvVarType(typeStr)) state.annotatedType = typeStr;
+/** Applies one annotation. Returns what was expected when the argument is not valid. */
+type AnnotationHandler = (state: AnnotationState, argument: string) => string | undefined;
+
+function parseNumber(argument: string): number | undefined {
+  const value = Number(argument);
+  return argument.length > 0 && Number.isFinite(value) ? value : undefined;
 }
 
-function applyEnumAnnotation(state: AnnotationState, content: string): void {
-  const values = content
-    .slice("@enum ".length)
-    .trim()
-    .split(",")
-    .map((v) => v.trim())
-    .filter((v) => v.length > 0);
-  if (values.length > 0) state.enumValues = values;
-}
-
-function applyMinAnnotation(state: AnnotationState, content: string): void {
-  const num = Number(content.slice("@min ".length).trim());
-  if (Number.isFinite(num)) state.minConstraint = num;
-}
-
-function applyMaxAnnotation(state: AnnotationState, content: string): void {
-  const num = Number(content.slice("@max ".length).trim());
-  if (Number.isFinite(num)) state.maxConstraint = num;
-}
-
-function applyRuntimeAnnotation(state: AnnotationState, content: string): void {
-  const scope = content.slice("@runtime ".length).trim();
-  if (scope === "server" || scope === "client" || scope === "edge") {
-    state.runtime = scope;
-  }
-}
-
-function processAnnotationContent(state: AnnotationState, content: string): void {
-  const trimmed = content.trim();
-  if (trimmed === "@required") {
+const ANNOTATION_HANDLERS: Readonly<Record<string, AnnotationHandler>> = {
+  required: (state, argument) => {
+    if (argument.length > 0) return "no argument";
     state.isRequired = true;
-    return;
-  }
-  if (trimmed === "@secret") {
+    return undefined;
+  },
+  optional: (state, argument) => {
+    if (argument.length > 0) return "no argument";
+    state.isOptional = true;
+    return undefined;
+  },
+  secret: (state, argument) => {
+    if (argument.length > 0) return "no argument";
     state.isSecret = true;
-    return;
+    return undefined;
+  },
+  description: (state, argument) => {
+    if (argument.length === 0) return "a text";
+    state.description = argument;
+    return undefined;
+  },
+  type: (state, argument) => {
+    if (!isEnvVarType(argument)) return `one of ${[...VALID_ENV_VAR_TYPES].join(", ")}`;
+    state.annotatedType = argument;
+    return undefined;
+  },
+  enum: (state, argument) => {
+    const values = argument
+      .split(",")
+      .map((value) => value.trim())
+      .filter((value) => value.length > 0);
+    if (values.length === 0) return "a comma-separated list";
+    state.enumValues = values;
+    return undefined;
+  },
+  min: (state, argument) => {
+    const value = parseNumber(argument);
+    if (value === undefined) return "a number";
+    state.minConstraint = value;
+    return undefined;
+  },
+  max: (state, argument) => {
+    const value = parseNumber(argument);
+    if (value === undefined) return "a number";
+    state.maxConstraint = value;
+    return undefined;
+  },
+  runtime: (state, argument) => {
+    if (argument !== "server" && argument !== "client" && argument !== "edge") {
+      return "one of server, client, edge";
+    }
+    state.runtime = argument;
+    return undefined;
+  },
+};
+
+const ANNOTATION_RE = /^@(\w+)(?!\S)/;
+
+/** Processes one comment without its `#`. Returns a message when an annotation is ignored. */
+function processComment(state: AnnotationState, content: string): string | undefined {
+  if (!content.startsWith("@")) {
+    // The first free-form line is the fallback description.
+    if (content.length > 0) state.description ??= content;
+    return undefined;
   }
-  if (trimmed === "@optional") return;
-  if (content.startsWith("@description ")) {
-    state.description = content.slice("@description ".length).trim();
-  } else if (content.startsWith("@type ")) {
-    applyTypeAnnotation(state, content);
-  } else if (content.startsWith("@enum ")) {
-    applyEnumAnnotation(state, content);
-  } else if (content.startsWith("@min ")) {
-    applyMinAnnotation(state, content);
-  } else if (content.startsWith("@max ")) {
-    applyMaxAnnotation(state, content);
-  } else if (content.startsWith("@runtime ")) {
-    applyRuntimeAnnotation(state, content);
-  } else if (state.description === undefined && trimmed.length > 0) {
-    // First non-empty, non-annotation line is a fallback description
-    state.description = trimmed;
+  const match = ANNOTATION_RE.exec(content);
+  const name = match?.[1] ?? "";
+  const handler = Object.hasOwn(ANNOTATION_HANDLERS, name) ? ANNOTATION_HANDLERS[name] : undefined;
+  if (handler === undefined) {
+    const known = Object.keys(ANNOTATION_HANDLERS)
+      .map((item) => `@${item}`)
+      .join(", ");
+    return `Unknown annotation${name === "" ? "" : ` @${name}`}. Valid: ${known}.`;
   }
+  const expected = handler(state, content.slice(name.length + 1).trim());
+  return expected === undefined
+    ? undefined
+    : `Invalid argument for @${name}: expected ${expected}.`;
 }
 
 /**
@@ -130,7 +167,7 @@ function processAnnotationContent(state: AnnotationState, content: string): void
  * Recognised annotations:
  * - `@description <text>` — sets the variable description
  * - `@required`           — marks the variable as required regardless of value
- * - `@optional`           — informational (isRequired stays false)
+ * - `@optional`           — marks the variable as optional even with an example value
  * - `@type <EnvVarType>`  — overrides the inferred type
  * - `@enum val1,val2,...` — declares allowed literal values (comma-separated)
  * - `@min <number>`       — declares a numeric minimum constraint
@@ -144,10 +181,29 @@ function processAnnotationContent(state: AnnotationState, content: string): void
  * @param lines - Raw comment lines from the .env file, e.g. `["# @required"]`
  */
 export function parseCommentBlock(lines: readonly string[]): CommentAnnotations {
-  const state: AnnotationState = { isRequired: false };
+  return parseCommentLines(lines.map((text, index) => ({ text, line: index + 1 }))).annotations;
+}
 
-  for (const line of lines) {
-    processAnnotationContent(state, line.replace(/^#\s*/, "").trimEnd());
+/** Same as {@link parseCommentBlock}, and also reports the annotations that were ignored. */
+export function parseCommentLines(lines: readonly CommentLine[]): {
+  annotations: CommentAnnotations;
+  issues: AnnotationIssue[];
+} {
+  const state: AnnotationState = { isRequired: false };
+  const issues: AnnotationIssue[] = [];
+
+  for (const { text, line } of lines) {
+    const message = processComment(state, text.replace(/^#\s*/, "").trim());
+    if (message !== undefined) issues.push({ message: `Line ${line}: ${message}`, line });
+  }
+
+  if (state.isRequired && state.isOptional === true) {
+    delete state.isOptional;
+    const line = lines.at(-1)?.line ?? 1;
+    issues.push({
+      message: `Line ${line}: @required and @optional are both present. @required applies.`,
+      line,
+    });
   }
 
   let constraints: { min?: number; max?: number } | undefined;
@@ -158,11 +214,12 @@ export function parseCommentBlock(lines: readonly string[]): CommentAnnotations 
   }
 
   const result: CommentAnnotations = { isRequired: state.isRequired };
+  if (state.isOptional !== undefined) result.isOptional = state.isOptional;
   if (state.annotatedType !== undefined) result.annotatedType = state.annotatedType;
   if (state.description !== undefined) result.description = state.description;
   if (state.enumValues !== undefined) result.enumValues = state.enumValues;
   if (constraints !== undefined) result.constraints = constraints;
   if (state.runtime !== undefined) result.runtime = state.runtime;
   if (state.isSecret !== undefined) result.isSecret = state.isSecret;
-  return result;
+  return { annotations: result, issues };
 }

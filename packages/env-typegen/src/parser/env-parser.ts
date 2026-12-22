@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 
 import type { InferenceRule } from "../inferrer/rules.js";
 import { inferType } from "../inferrer/type-inferrer.js";
-import { parseCommentBlock } from "./comment-parser.js";
+import { type CommentAnnotations, type CommentLine, parseCommentLines } from "./comment-parser.js";
+import { type DeclarationToken, tokenizeEnv } from "./env-tokenizer.js";
 import type { ParsedEnvFile, ParsedEnvVar, ParsedEnvWarning } from "./types.js";
 
 export { inferType } from "../inferrer/type-inferrer.js";
@@ -12,9 +13,6 @@ type ParseOptions = {
   /** Additional inference rules to evaluate before the built-in rules. */
   inferenceRules?: InferenceRule[];
 };
-
-/** Matches a valid env var declaration: KEY=VALUE (value may be empty) */
-const ENV_VAR_RE = /^([A-Z_][A-Z0-9_]*)=(.*)$/;
 
 /**
  * Matches a section header comment of the form:
@@ -31,30 +29,32 @@ const SECTION_HEADER_RE = /^#\s+[-=]{3,}\s+(\S+(?:\s+\S+)*)\s+[-=]{3,}\s*$/;
  * Extracted from `parseEnvFileContent` to reduce cognitive complexity.
  */
 function buildParsedVar(
-  params: { key: string; rawValue: string; lineNumber: number; currentGroup: string | undefined },
-  commentBlock: string[],
-  options: ParseOptions | undefined,
+  token: DeclarationToken,
+  context: {
+    annotations: CommentAnnotations;
+    currentGroup: string | undefined;
+    options: ParseOptions | undefined;
+  },
 ): ParsedEnvVar {
-  const annotations = parseCommentBlock(commentBlock);
+  const { annotations, currentGroup, options } = context;
   // Capture once so TypeScript can narrow the type in the spread below.
   const extraRules = options?.inferenceRules;
-  const inferredType = inferType(
-    params.key,
-    params.rawValue,
-    ...(extraRules === undefined ? [] : [{ extraRules }]),
-  );
-  const isRequired = params.rawValue.length > 0 || annotations.isRequired;
-  const isOptional = params.rawValue.length === 0 && !annotations.isRequired;
-  const isClientSide = params.key.startsWith("NEXT_PUBLIC_");
+  // The final value of a reference is unknown here, so its text says nothing about the type.
+  const inferredType = token.hasReference
+    ? "string"
+    : inferType(token.key, token.value, ...(extraRules === undefined ? [] : [{ extraRules }]));
+  const isRequired =
+    annotations.isRequired || (annotations.isOptional !== true && token.value.length > 0);
+  const isClientSide = token.key.startsWith("NEXT_PUBLIC_");
 
   const parsedVar: ParsedEnvVar = {
-    key: params.key,
-    rawValue: params.rawValue,
+    key: token.key,
+    rawValue: token.value,
     inferredType,
     isRequired,
-    isOptional,
+    isOptional: !isRequired,
     isClientSide,
-    lineNumber: params.lineNumber,
+    lineNumber: token.line,
   };
 
   // Only set optional fields when they have a value (exactOptionalPropertyTypes)
@@ -64,8 +64,8 @@ function buildParsedVar(
   if (annotations.description !== undefined) {
     parsedVar.description = annotations.description;
   }
-  if (params.currentGroup !== undefined) {
-    parsedVar.group = params.currentGroup;
+  if (currentGroup !== undefined) {
+    parsedVar.group = currentGroup;
   }
   if (annotations.enumValues !== undefined) {
     parsedVar.enumValues = annotations.enumValues;
@@ -131,64 +131,75 @@ export function parseEnvFileContent(
   filePath: string,
   options?: ParseOptions,
 ): ParsedEnvFile {
-  const lines = content.split("\n");
   const vars: ParsedEnvVar[] = [];
   const groups: string[] = [];
+  const warnings: ParsedEnvWarning[] = [];
 
   let currentGroup: string | undefined;
-  let commentBlock: string[] = [];
+  let commentBlock: CommentLine[] = [];
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? "";
-    const lineNumber = i + 1;
-    const trimmed = line.trim();
-
-    // Blank line — break the comment block association
-    if (trimmed === "") {
-      commentBlock = [];
-      continue;
-    }
-
-    // Section header — update current group and reset comment block
-    const sectionMatch = SECTION_HEADER_RE.exec(trimmed);
-    if (sectionMatch !== null) {
-      const groupName = (sectionMatch[1] ?? "").trim();
-      currentGroup = groupName;
-      if (!groups.includes(groupName)) {
-        groups.push(groupName);
+  for (const token of tokenizeEnv(content)) {
+    if (token.kind === "comment") {
+      const groupName = SECTION_HEADER_RE.exec(token.text)?.[1];
+      if (groupName === undefined) {
+        commentBlock.push(token);
+        continue;
       }
-      commentBlock = [];
-      continue;
+      currentGroup = groupName;
+      if (!groups.includes(groupName)) groups.push(groupName);
+    } else if (token.kind === "unparsed") {
+      // The line is not quoted in the message: it can hold a secret.
+      warnings.push({
+        code: "ENV_UNPARSED_LINE",
+        message: `Line ${token.line} is not a comment or a KEY=VALUE declaration and was ignored.`,
+        line: token.line,
+      });
+    } else if (token.kind === "declaration") {
+      const { key, line } = token;
+      if (token.isUnterminated) {
+        warnings.push({
+          code: "ENV_UNPARSED_LINE",
+          message: `The value of "${key}" at line ${line} opens a quote that is never closed.`,
+          line,
+          key,
+        });
+      }
+      if (token.hasTrailingText) {
+        warnings.push({
+          code: "ENV_UNPARSED_LINE",
+          message: `The value of "${key}" at line ${line} has text after its closing quote, which was ignored. Use another type of quote if the value contains quotes.`,
+          line,
+          key,
+        });
+      }
+      const { annotations, issues } = parseCommentLines(commentBlock);
+      warnings.push(
+        ...issues.map((issue) => ({ code: "ENV_INVALID_ANNOTATION" as const, ...issue, key })),
+      );
+      const parsedVar = buildParsedVar(token, { annotations, currentGroup, options });
+      if (
+        parsedVar.constraints !== undefined &&
+        (parsedVar.annotatedType ?? parsedVar.inferredType) !== "number"
+      ) {
+        warnings.push({
+          code: "ENV_INVALID_ANNOTATION",
+          message: `@min and @max of "${key}" at line ${line} are ignored because its type is not number. Add @type number.`,
+          line,
+          key,
+        });
+      }
+      vars.push(parsedVar);
     }
-
-    // Comment line — accumulate for the next env var
-    if (trimmed.startsWith("#")) {
-      commentBlock.push(line);
-      continue;
-    }
-
-    // Env var declaration
-    const envMatch = ENV_VAR_RE.exec(trimmed);
-    if (envMatch === null) {
-      // Unrecognised line — reset comment block
-      commentBlock = [];
-      continue;
-    }
-
-    vars.push(
-      buildParsedVar(
-        { key: envMatch[1] ?? "", rawValue: envMatch[2] ?? "", lineNumber, currentGroup },
-        commentBlock,
-        options,
-      ),
-    );
+    // A blank line, a section header or a declaration ends the comment block.
     commentBlock = [];
   }
 
   // BUG-06: deduplicate keys — last-wins mirrors dotenv behaviour and prevents
   // "Duplicate identifier" TypeScript errors in generated output.
   // See deduplicateVars() for ENV_DUPLICATE_KEY warning collection.
-  const { deduped, warnings } = deduplicateVars(vars);
+  const { deduped, warnings: duplicates } = deduplicateVars(vars);
+  warnings.push(...duplicates);
+  warnings.sort((left, right) => left.line - right.line);
 
   return {
     filePath,

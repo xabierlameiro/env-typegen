@@ -71,6 +71,8 @@ llms.txt
 skills-lock.json
 .agents/**
 .github/**
+!.github/workflows/
+!.github/workflows/*.yml
 !.github/hooks/
 !.github/hooks/scripts/
 !.github/hooks/scripts/git-secret-scan.sh

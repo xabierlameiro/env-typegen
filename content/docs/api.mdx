@@ -161,7 +161,7 @@ type ParsedEnvFile = {
 };
 ```
 
-Always check `parsed.warnings` after parsing — duplicate keys are reported there and will silently override each other without warning during generation. The field is `undefined` on a clean parse.
+Check `parsed.warnings` after parsing: it holds duplicate keys, ignored lines and invalid annotations. Messages never include values. The field is `undefined` on a clean parse.
 
 ### `ParsedEnvWarning`
 
@@ -169,10 +169,10 @@ A non-fatal issue emitted into `ParsedEnvFile.warnings`. Not directly importable
 
 ```typescript
 type ParsedEnvWarning = {
-  code: "ENV_DUPLICATE_KEY"; // Only one code exists in v1
+  code: "ENV_DUPLICATE_KEY" | "ENV_UNPARSED_LINE" | "ENV_INVALID_ANNOTATION";
   message: string; // Human-readable description
-  line: number; // Line number of the duplicate declaration
-  key: string; // Name of the duplicated variable
+  line: number; // Line the warning refers to
+  key?: string; // Variable the warning refers to, when there is one
 };
 
 // Usage
@@ -189,12 +189,12 @@ A single variable entry produced by the parser. All 14 fields:
 ```typescript
 type ParsedEnvVar = {
   key: string; // Variable name (e.g. "DATABASE_URL")
-  rawValue: string; // Raw string value before type coercion
+  rawValue: string; // Value as the runtime reads it, without quotes or inline comment
   inferredType: EnvVarType; // Type inferred from key+value heuristics. Always set by the parser
   annotatedType?: EnvVarType; // Type explicitly declared via @type annotation
   description?: string; // Description from @description or first free-form comment line
-  isRequired: boolean; // true when the value is non-empty or @required is present
-  isOptional: boolean; // true when the value is empty and @required is absent
+  isRequired: boolean; // true with @required, or with a value and no @optional
+  isOptional: boolean; // Always the opposite of isRequired
   isClientSide: boolean; // true when the key starts with NEXT_PUBLIC_
   group?: string; // Nearest section header above, e.g. "# --- Auth ---" gives "Auth"
   lineNumber: number; // 1-based line number of the KEY=VALUE line
@@ -214,6 +214,7 @@ type CommentAnnotations = {
   annotatedType?: EnvVarType; // From @type
   description?: string; // From @description or first free-form line
   isRequired: boolean; // true when @required present
+  isOptional?: boolean; // true when @optional present and @required is not
   enumValues?: string[]; // From @enum (comma-separated values)
   constraints?: { min?: number; max?: number }; // From @min / @max
   runtime?: "server" | "client" | "edge"; // From @runtime
@@ -766,12 +767,7 @@ The environment context associated with a validation result:
 
 ```typescript
 type Environment =
-  | "local"
-  | "example"
-  | "production"
-  | "preview"
-  | "test"
-  | "cloud";
+  "local" | "example" | "production" | "preview" | "test" | "cloud";
 ```
 
 ### `IssueCode`

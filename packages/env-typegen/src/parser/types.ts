@@ -3,14 +3,7 @@
  * The inference engine maps each .env.example value to one of these.
  */
 export type EnvVarType =
-  | "string"
-  | "number"
-  | "boolean"
-  | "url"
-  | "email"
-  | "semver"
-  | "json"
-  | "unknown";
+  "string" | "number" | "boolean" | "url" | "email" | "semver" | "json" | "unknown";
 
 /**
  * A single parsed environment variable from a .env.example file.
@@ -20,7 +13,7 @@ export type ParsedEnvVar = {
   /** The variable name as written in .env.example (e.g. DATABASE_URL) */
   key: string;
 
-  /** Raw string value from .env.example before any processing */
+  /** Value as the runtime reads it: without quotes, inline comment or surrounding spaces */
   rawValue: string;
 
   /** Type inferred by the inference engine from key pattern and value */
@@ -32,10 +25,10 @@ export type ParsedEnvVar = {
   /** Description from @description annotation or a free-form comment on the preceding line */
   description?: string;
 
-  /** true when the value is non-empty OR the variable has @required annotation */
+  /** true with @required, or when the value is non-empty and there is no @optional */
   isRequired: boolean;
 
-  /** true when the value is empty and there is no @required annotation */
+  /** Always the opposite of `isRequired` */
   isOptional: boolean;
 
   /** true when the key starts with NEXT_PUBLIC_ */
@@ -64,19 +57,20 @@ export type ParsedEnvVar = {
 };
 
 /**
- * A non-fatal issue detected during parsing (e.g. a duplicate key).
+ * A non-fatal issue detected during parsing: a duplicate key, a line that is not a
+ * declaration, or an annotation that is unknown or has an invalid argument.
  * Collected in {@link ParsedEnvFile.warnings} when the parser encounters
  * degenerate-but-valid input.
  */
 export type ParsedEnvWarning = {
   /** Machine-readable code for programmatic handling. */
-  code: "ENV_DUPLICATE_KEY";
+  code: "ENV_DUPLICATE_KEY" | "ENV_UNPARSED_LINE" | "ENV_INVALID_ANNOTATION";
   /** Human-readable description of the issue. */
   message: string;
-  /** 1-based line number of the earlier (discarded) occurrence. */
+  /** 1-based line number the warning refers to. For a duplicate, the discarded occurrence. */
   line: number;
-  /** The duplicated variable name. */
-  key: string;
+  /** The variable the warning refers to, when there is one. */
+  key?: string;
 };
 
 /**
