@@ -7,5 +7,5 @@ export default defineConfig({
   format: true,
   schemaFile: "env.contract.mjs",
   strict: true,
-  diffTargets: [".env", ".env.staging", ".env.example"],
+  diffTargets: [".env.valid", ".env.staging", ".env.example"],
 });

@@ -1,6 +1,7 @@
 # env-typegen
 
-Environment contract governance for modern TypeScript teams.
+Generate TypeScript types, Zod schemas and t3-env config from `.env.example`, and fail CI when an
+environment drifts from it.
 
 > If this project helps your team prevent config drift, consider starring the repository.
 
