@@ -7,19 +7,6 @@ const config: KnipConfig = {
         // Primary public API and CLI.
         "src/index.ts",
         "src/cli.ts",
-        // Sub-module public API — adapters, sync, trust, fleet, policy, etc.
-        // are intentionally public; consumers can import these directly as
-        // named or default imports for tree-shaking and advanced usage.
-        "src/adapters/**/*.ts",
-        "src/fleet/**/*.ts",
-        "src/multi-repo/**/*.ts",
-        "src/ops/**/*.ts",
-        "src/policy/**/*.ts",
-        "src/reporting/**/*.ts",
-        "src/sync/**/*.ts",
-        "src/templates/**/*.ts",
-        "src/trust/**/*.ts",
-        "src/config.ts",
       ],
       project: ["src/**/*.ts", "tests/**/*.ts"],
     },

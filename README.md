@@ -20,26 +20,22 @@ That creates drift, hidden deploy risk, and repetitive maintenance.
 `env-typegen` solves this by:
 
 - generating typed outputs from `.env.example`
-- pulling provider state through adapters
 - validating real sources against explicit contracts
 - detecting drift across local and cloud snapshots
-- enforcing deterministic CI gates with `verify`
+- failing CI with `check` and `diff`
 
 ## What it can do
 
-| Capability                    | Outcome                                      |
-| ----------------------------- | -------------------------------------------- |
-| Generate TypeScript (`ts`)    | Compile-time env typing                      |
-| Generate Zod (`zod`)          | Runtime validation schema                    |
-| Generate `t3` output          | `@t3-oss/env-nextjs` config scaffold         |
-| Generate `declaration` output | `NodeJS.ProcessEnv` augmentation             |
-| `check` command               | Contract validation of one source            |
-| `diff` command                | Drift analysis across multiple sources       |
-| `doctor` command              | Consolidated diagnostics and recommendations |
-| `pull` command                | Read-only provider sync into normalized map  |
-| `verify` command              | CI gate that fails on warnings or errors     |
-| Cloud snapshot support        | Vercel, Cloudflare, AWS parity checks        |
-| Plugin hooks                  | Extend contract/source/report behavior       |
+| Capability                    | Outcome                                |
+| ----------------------------- | -------------------------------------- |
+| Generate TypeScript (`ts`)    | Compile-time env typing                |
+| Generate Zod (`zod`)          | Runtime validation schema              |
+| Generate `t3` output          | `@t3-oss/env-nextjs` config scaffold   |
+| Generate `declaration` output | `NodeJS.ProcessEnv` augmentation       |
+| `check` command               | Contract validation of one source      |
+| `diff` command                | Drift analysis across multiple sources |
+| Cloud snapshot support        | Vercel, Cloudflare, AWS parity checks  |
+| Plugin hooks                  | Extend contract/source/report behavior |
 
 ## Quick start
 
@@ -57,16 +53,15 @@ npx @xlameiro/env-typegen -i .env.example -o src/env.generated.ts -f ts -f zod -
 # Validate one env source against a contract
 npx @xlameiro/env-typegen check --env .env --contract env.contract.mjs
 
-# CI gate (fails on warnings or errors)
-npx @xlameiro/env-typegen verify --env .env --contract env.contract.mjs
+# Compare two environments
+npx @xlameiro/env-typegen diff --targets .env,.env.production --contract env.contract.mjs
 ```
 
 ## Quick adoption path
 
 1. Generate `ts` + `zod` outputs from `.env.example`.
 2. Add `check` in CI as your first contract gate.
-3. Add `pull` to read provider state without write side effects.
-4. Add `verify` as the merge-blocking governance gate for pull requests and protected branches.
+3. Add `diff` to compare environments before a release.
 
 Use `--format` as the preferred generator flag in scripts and docs. Keep `--generator` for
 backward compatibility with existing automation.
@@ -74,128 +69,7 @@ backward compatibility with existing automation.
 ```bash
 npx @xlameiro/env-typegen -i .env.example -o src/env.generated.ts -f ts -f zod
 npx @xlameiro/env-typegen check --env .env --contract env.contract.mjs --json --output-file reports/env-check.json
-npx @xlameiro/env-typegen verify --env .env --contract env.contract.mjs --json=pretty --output-file reports/env-verify.json
 ```
-
-## Governance workflow commands
-
-```bash
-# Pull provider values (requires provider config)
-npx @xlameiro/env-typegen pull vercel --env preview
-
-# Compare drift across environments
-npx @xlameiro/env-typegen diff --targets .env,.env.production --contract env.contract.mjs
-
-# Aggregated diagnostics
-npx @xlameiro/env-typegen doctor --env .env --targets .env,.env.production --contract env.contract.mjs
-
-# Deterministic CI gate
-npx @xlameiro/env-typegen verify --env .env --targets .env,.env.production --contract env.contract.mjs
-
-# CI-friendly JSON output
-npx @xlameiro/env-typegen verify --env .env --json=pretty --output-file reports/env-verify.json
-```
-
-`pull` is read-only by design in v1. It never writes provider values back to remote systems.
-
-## Operations runbook
-
-Operational guidance for CI and troubleshooting is available in:
-
-- Website operations guide: [`content/docs/operations.mdx`](content/docs/operations.mdx)
-- Package operations guide: [`packages/env-typegen/docs/operations.md`](packages/env-typegen/docs/operations.md)
-- Policy pack guide: [`content/docs/policy-packs.mdx`](content/docs/policy-packs.mdx)
-- Sync apply guide: [`content/docs/sync-apply.mdx`](content/docs/sync-apply.mdx)
-
-Smoke validation command:
-
-```bash
-node qa-test/env-typegen-governance-smoke.mjs
-```
-
-Apply smoke validation command:
-
-```bash
-node qa-test/env-typegen-apply-smoke.mjs --mode=all
-```
-
-Smoke CI workflow:
-
-- [`.github/workflows/env-governance-smoke.yml`](.github/workflows/env-governance-smoke.yml)
-- [`.github/workflows/env-governance-apply-dry-run.yml`](.github/workflows/env-governance-apply-dry-run.yml)
-- [`.github/workflows/env-governance-apply.yml`](.github/workflows/env-governance-apply.yml)
-- [`.github/workflows/env-governance-promotion.yml`](.github/workflows/env-governance-promotion.yml)
-- [`.github/workflows/env-governance-chaos.yml`](.github/workflows/env-governance-chaos.yml)
-- [`.github/workflows/env-governance-forensics.yml`](.github/workflows/env-governance-forensics.yml)
-
-Recommended CI policy:
-
-- PRs to `main` and protected branches: block on `verify` failures.
-- Feature branches: allow non-blocking diagnostics when teams need progressive rollout.
-- PRs: run apply dry-run workflow only.
-- Protected branches: allow apply workflow only with explicit guardrails and preflight artifacts.
-
-## Governance promotion model
-
-The enterprise rollout model is staged:
-
-1. `advisory-enforce`: verify behavior and artifacts without enabling writes.
-2. `enforce`: dry-run and policy gates must pass deterministically.
-3. `apply`: guarded write path enabled only for controlled protected-branch contexts.
-
-Promotion smoke validation command:
-
-```bash
-node qa-test/env-typegen-governance-promotion-smoke.mjs
-```
-
-Promotion report artifact:
-
-- `qa-test/reports/env-governance-promotion-smoke.json`
-
-Forensics smoke validation command:
-
-```bash
-node qa-test/env-typegen-forensics-smoke.mjs
-```
-
-Forensics report artifact:
-
-- `qa-test/reports/env-governance-forensics-smoke.json`
-
-## Governance conformance model
-
-Conformance checks validate adapter contract v3 behavior and orchestration invariants before promotion.
-
-Conformance smoke validation command:
-
-```bash
-node qa-test/env-typegen-conformance-smoke.mjs
-```
-
-Conformance workflow:
-
-- [`.github/workflows/env-governance-conformance.yml`](.github/workflows/env-governance-conformance.yml)
-
-Conformance report artifact:
-
-- `qa-test/reports/env-governance-conformance-smoke.json`
-
-## Multi-repo adoption references
-
-- Promotion guide (website): [`content/docs/governance-promotion.mdx`](content/docs/governance-promotion.mdx)
-- Promotion guide (package): [`packages/env-typegen/docs/governance-promotion.md`](packages/env-typegen/docs/governance-promotion.md)
-- Conformance guide (website): [`content/docs/governance-conformance.mdx`](content/docs/governance-conformance.mdx)
-- Conformance guide (package): [`packages/env-typegen/docs/governance-conformance.md`](packages/env-typegen/docs/governance-conformance.md)
-- Trust model guide (website): [`content/docs/governance-trust-model.mdx`](content/docs/governance-trust-model.mdx)
-- Trust model guide (package): [`packages/env-typegen/docs/governance-trust-model.md`](packages/env-typegen/docs/governance-trust-model.md)
-- Chaos and SLO guide (website): [`content/docs/governance-chaos-and-slo.mdx`](content/docs/governance-chaos-and-slo.mdx)
-- Chaos and SLO guide (package): [`packages/env-typegen/docs/governance-chaos-and-slo.md`](packages/env-typegen/docs/governance-chaos-and-slo.md)
-
-Multi-repo bootstrap implementation:
-
-- Fleet manifest loader: [`packages/env-typegen/src/multi-repo/repo-manifest.ts`](packages/env-typegen/src/multi-repo/repo-manifest.ts)
-- Bootstrap planner: [`packages/env-typegen/src/multi-repo/bootstrap.ts`](packages/env-typegen/src/multi-repo/bootstrap.ts)
 
 ## Common use cases
 
@@ -203,7 +77,6 @@ Multi-repo bootstrap implementation:
 - Block pull requests when required variables are missing or mistyped.
 - Detect deployment drift between staging and production.
 - Keep TypeScript, Zod, and runtime env configuration in sync.
-- Add a single governance gate to block risky deploys.
 
 ## Comparison: manual approach vs env-typegen
 
@@ -211,11 +84,12 @@ Multi-repo bootstrap implementation:
 | ---------------------- | ---------------------------- | ----------------------------- |
 | Keep env types updated | Hand-maintained, error-prone | Generated from `.env.example` |
 | Runtime checks         | Ad-hoc or inconsistent       | Contract-first commands       |
-| Drift detection        | Usually custom scripts       | Built-in `diff` + `doctor`    |
+| Drift detection        | Usually custom scripts       | Built-in `diff`               |
 | CI reporting           | Hard to standardize          | JSON output for automation    |
 
 ## Documentation map
 
+- Migration guide: [`packages/env-typegen/MIGRATION.md`](packages/env-typegen/MIGRATION.md)
 - Website docs: [`/content/docs`](content/docs)
 - Package docs: [`packages/env-typegen/README.md`](packages/env-typegen/README.md)
 - Website route: `/docs/getting-started`

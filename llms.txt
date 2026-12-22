@@ -15,10 +15,9 @@ env-typegen is a CLI and library for generating typed environment artifacts from
    - Zod schemas
    - `@t3-oss/env-nextjs` config scaffold
    - Ambient `.d.ts` declarations
-2. Validation and governance commands
+2. Validation commands
    - `check` (single source contract validation)
    - `diff` (cross-source drift analysis)
-   - `doctor` (aggregated diagnostics and recommendations)
 3. Cloud snapshot validation
    - Providers: Vercel, Cloudflare, AWS
 4. Plugin hooks
@@ -43,28 +42,25 @@ env-typegen is a CLI and library for generating typed environment artifacts from
 env-typegen --input .env.example --output env.generated.ts
 
 # Validate one source
-env-typegen check --env .env --contract env.contract.ts
+env-typegen check --env .env --contract env.contract.mjs
 
 # Detect drift
-env-typegen diff --targets .env,.env.example,.env.production --contract env.contract.ts
-
-# Full diagnostics
-env-typegen doctor --env .env --targets .env,.env.example,.env.production --contract env.contract.ts
+env-typegen diff --targets .env,.env.example,.env.production --contract env.contract.mjs
 ```
 
 ## API surface (library)
 
 Main exports include:
 
-- Parsing/inference: `parseEnvFile`, `parseEnvFileContent`, `inferType`, `inferTypes`
+- Parsing/inference: `parseEnvFile`, `parseEnvFileContent`, `inferType`
 - Generators: `generateTypeScriptTypes`, `generateZodSchema`, `generateT3Env`, `generateDeclaration`
-- Pipelines: `runGenerate`, `runValidationCommand`
-- Integrations: `loadCloudSource`, `loadPlugins`
+- Pipeline: `runGenerate`
+- Configuration and contract: `defineConfig`, `loadConfig`, `defineContract`, `loadContract`
 
 ## Audience
 
 - TypeScript and Next.js teams managing env contracts
-- Platform/DevOps teams enforcing env governance in CI
+- Platform/DevOps teams checking environments in CI
 - Monorepo maintainers needing consistent env policy
 
 ## Extended machine-readable context

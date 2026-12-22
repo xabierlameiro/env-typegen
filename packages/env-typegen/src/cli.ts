@@ -2,16 +2,12 @@
 import { existsSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { inspect, parseArgs } from "node:util";
 
-import { runConfirmationTokenCommand } from "./commands/confirmation-token-command.js";
-import { runPlanCommand } from "./commands/plan-command.js";
-import { runPullCommand } from "./commands/pull-command.js";
-import { runSyncApplyCommand } from "./commands/sync-apply-command.js";
-import { runSyncPreviewCommand } from "./commands/sync-preview-command.js";
 import {
   CONFIG_FILE_NAMES,
+  importConfigFile,
   loadConfig,
   type EnvTypegenConfig,
   type GeneratorName,
@@ -24,6 +20,7 @@ import {
   planOutputs,
   type RunGenerateOptions,
 } from "./pipeline.js";
+import { assertCommandNotRemoved } from "./removed.js";
 import { checkOutputs } from "./sync-check.js";
 import { error, log, success } from "./utils/logger.js";
 import { runValidationCommand } from "./validation-command.js";
@@ -45,15 +42,9 @@ const HELP_TEXT = [
   "  env-typegen <subcommand> [options]",
   "",
   "Subcommands:",
+  "  generate      Generate types from env files (default)",
   "  check         Validate one environment against the contract",
   "  diff          Compare multiple environments for drift",
-  "  doctor        Combine check + diff diagnostics",
-  "  verify        Strict CI verification (fails on warnings/errors)",
-  "  pull          Pull environment values from providers",
-  "  plan          Build a sync plan from source to destination",
-  "  sync-preview  Preview a sync operation without writes",
-  "  sync-apply    Apply a planned sync operation",
-  "  confirmation-token  Create the signed token that sync-apply --apply requires",
   "",
   "Options:",
   "  -i, --input <path>      Input env file (default: auto-detect .env.example)",
@@ -68,7 +59,7 @@ const HELP_TEXT = [
   "  -h, --help              Show this help",
 ].join("\n");
 
-const VALIDATION_SUBCOMMANDS = new Set(["check", "diff", "doctor", "verify"]);
+const VALIDATION_SUBCOMMANDS = new Set(["check", "diff"]);
 
 const FORMAT_TO_GENERATOR: Readonly<Record<string, GeneratorName>> = {
   ts: "typescript",
@@ -232,17 +223,6 @@ async function dispatchGenerate(
   }
 }
 
-/** Attempts to route `argv` to a subcommand handler. Returns true if handled. */
-async function dispatchSubcommand(argv: string[]): Promise<boolean> {
-  if (await maybeRunPullSubcommand(argv)) return true;
-  if (await maybeRunPlanSubcommand(argv)) return true;
-  if (await maybeRunSyncApplySubcommand(argv)) return true;
-  if (await maybeRunConfirmationTokenSubcommand(argv)) return true;
-  if (await maybeRunSyncPreviewSubcommand(argv)) return true;
-  if (await maybeRunValidationSubcommand(argv)) return true;
-  return false;
-}
-
 /** Prints how to use a file that was just generated. */
 function printGenerationHint(cwd: string, output: PlannedOutput): void {
   const lines = generationHint(output, cwd);
@@ -251,7 +231,7 @@ function printGenerationHint(cwd: string, output: PlannedOutput): void {
   for (const line of lines) log(`  ${line}`);
 }
 
-type ValidationSubcommand = "check" | "diff" | "doctor" | "verify";
+type ValidationSubcommand = "check" | "diff";
 
 async function runValidationSubcommand(
   subcommand: ValidationSubcommand,
@@ -261,76 +241,6 @@ async function runValidationSubcommand(
   if (exitCode !== 0) {
     process.exitCode = exitCode;
   }
-}
-
-async function maybeRunPullSubcommand(argv: string[]): Promise<boolean> {
-  const maybeSubcommand = argv[0];
-  if (maybeSubcommand !== "pull") {
-    return false;
-  }
-
-  const exitCode = await runPullCommand(argv.slice(1));
-  if (exitCode !== 0) {
-    process.exitCode = exitCode;
-  }
-
-  return true;
-}
-
-async function maybeRunPlanSubcommand(argv: string[]): Promise<boolean> {
-  const maybeSubcommand = argv[0];
-  if (maybeSubcommand !== "plan") {
-    return false;
-  }
-
-  const exitCode = await runPlanCommand(argv.slice(1));
-  if (exitCode !== 0) {
-    process.exitCode = exitCode;
-  }
-
-  return true;
-}
-
-async function maybeRunSyncPreviewSubcommand(argv: string[]): Promise<boolean> {
-  const maybeSubcommand = argv[0];
-  if (maybeSubcommand !== "sync-preview") {
-    return false;
-  }
-
-  const exitCode = await runSyncPreviewCommand(argv.slice(1));
-  if (exitCode !== 0) {
-    process.exitCode = exitCode;
-  }
-
-  return true;
-}
-
-async function maybeRunSyncApplySubcommand(argv: string[]): Promise<boolean> {
-  const maybeSubcommand = argv[0];
-  if (maybeSubcommand !== "sync-apply") {
-    return false;
-  }
-
-  const exitCode = await runSyncApplyCommand(argv.slice(1));
-  if (exitCode !== 0) {
-    process.exitCode = exitCode;
-  }
-
-  return true;
-}
-
-async function maybeRunConfirmationTokenSubcommand(argv: string[]): Promise<boolean> {
-  const maybeSubcommand = argv[0];
-  if (maybeSubcommand !== "confirmation-token") {
-    return false;
-  }
-
-  const exitCode = await runConfirmationTokenCommand(argv.slice(1));
-  if (exitCode !== 0) {
-    process.exitCode = exitCode;
-  }
-
-  return true;
 }
 
 /** Resolve the config file at an explicit user-supplied path, with an existence check. */
@@ -345,10 +255,7 @@ async function loadExplicitConfig(
     throw new Error(`Config file not found: ${displayPath}`);
   }
   const configDir = path.dirname(configPath);
-  const mod = (await import(pathToFileURL(configPath).href)) as {
-    default?: EnvTypegenConfig;
-  };
-  const rawConfig = mod.default;
+  const rawConfig = await importConfigFile(configPath);
   return rawConfig ? applyConfigPaths(rawConfig, configDir) : undefined;
 }
 
@@ -405,7 +312,8 @@ export async function runCli(
   // "generate" is the implicit default subcommand — accept it explicitly as an alias
   // so `env-typegen generate -i ...` behaves the same as `env-typegen -i ...`.
   const normalizedArgv = parseGenerateAlias(argv);
-  if (await dispatchSubcommand(normalizedArgv)) return;
+  assertCommandNotRemoved(normalizedArgv[0]);
+  if (await maybeRunValidationSubcommand(normalizedArgv)) return;
 
   const { values } = parseArgs({
     args: normalizedArgv,

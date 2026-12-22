@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  generateEnvValidation,
-  generateTypeScriptTypes,
-} from "../../src/generators/typescript-generator.js";
+import { generateTypeScriptTypes } from "../../src/generators/typescript-generator.js";
 import { parseEnvFileContent } from "../../src/parser/env-parser.js";
 
 describe("generateTypeScriptTypes", () => {
@@ -195,66 +192,6 @@ describe("generateTypeScriptTypes", () => {
       const output = generateTypeScriptTypes(parsed);
       // annotatedType=string means no number coercion hint
       expect(output).not.toContain("// coerce to number");
-    });
-  });
-});
-
-describe("generateEnvValidation", () => {
-  describe("output structure", () => {
-    it("should emit a validateEnv function export", () => {
-      const parsed = parseEnvFileContent("KEY=value", "/test.env");
-      const output = generateEnvValidation(parsed);
-      expect(output).toContain("export function validateEnv()");
-    });
-  });
-
-  describe("required variable validation", () => {
-    it("should include required vars in the validation array", () => {
-      const parsed = parseEnvFileContent("DATABASE_URL=postgresql://localhost/db", "/test.env");
-      const output = generateEnvValidation(parsed);
-      expect(output).toContain('"DATABASE_URL"');
-    });
-
-    it("should include multiple required vars", () => {
-      const content = ["DATABASE_URL=postgresql://localhost/db", "API_KEY=abc123"].join("\n");
-      const parsed = parseEnvFileContent(content, "/test.env");
-      const output = generateEnvValidation(parsed);
-      expect(output).toContain('"DATABASE_URL"');
-      expect(output).toContain('"API_KEY"');
-    });
-
-    it("should throw on a missing required var", () => {
-      const parsed = parseEnvFileContent("DATABASE_URL=postgresql://localhost/db", "/test.env");
-      const output = generateEnvValidation(parsed);
-      expect(output).toContain("throw new Error");
-    });
-  });
-
-  describe("optional variable exclusion", () => {
-    it("should NOT include optional vars in the validation array", () => {
-      const parsed = parseEnvFileContent("AUTH_SECRET=", "/test.env");
-      const output = generateEnvValidation(parsed);
-      expect(output).not.toContain('"AUTH_SECRET"');
-    });
-  });
-
-  describe("no required variables", () => {
-    it("should emit a valid function body when no vars are required", () => {
-      const content = ["OPT_VAR=", "ANOTHER="].join("\n");
-      const parsed = parseEnvFileContent(content, "/test.env");
-      const output = generateEnvValidation(parsed);
-      expect(output).toContain("validateEnv");
-      expect(output).not.toContain('"OPT_VAR"');
-      expect(output).not.toContain('"ANOTHER"');
-    });
-  });
-
-  describe("@required annotation override", () => {
-    it("should include a @required empty var in the validation list", () => {
-      const content = ["# @required", "CRITICAL_KEY="].join("\n");
-      const parsed = parseEnvFileContent(content, "/test.env");
-      const output = generateEnvValidation(parsed);
-      expect(output).toContain('"CRITICAL_KEY"');
     });
   });
 });

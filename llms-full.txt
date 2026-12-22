@@ -13,7 +13,7 @@ Most teams duplicate env definitions across:
 - runtime schemas
 - deployment environment checks
 
-env-typegen centralizes this workflow and provides both generation and governance.
+env-typegen centralizes this workflow and provides both generation and validation.
 
 ## Capability model
 
@@ -32,14 +32,13 @@ Outputs:
 
 Input:
 
-- Contract file (`env.contract.ts` / `.mjs` / `.js`)
+- Contract file (`env.contract.mjs` / `.js`)
 - One or more environment sources
 
 Commands:
 
 1. `check`: validate one source
 2. `diff`: compare multiple sources for drift
-3. `doctor`: combine findings and recommend actions
 
 ### C) Integration layer
 
@@ -63,9 +62,8 @@ env-typegen -i .env.example -o env.generated.ts --watch
 ### Validate
 
 ```bash
-env-typegen check --env .env --contract env.contract.ts
-env-typegen diff --targets .env,.env.example,.env.production --contract env.contract.ts
-env-typegen doctor --env .env --targets .env,.env.example,.env.production --contract env.contract.ts
+env-typegen check --env .env --contract env.contract.mjs
+env-typegen diff --targets .env,.env.example,.env.production --contract env.contract.mjs
 ```
 
 ### CI reporting
@@ -78,9 +76,9 @@ env-typegen diff --targets .env,.env.staging,.env.production --json=pretty --out
 ### Cloud snapshots
 
 ```bash
-env-typegen check --cloud-provider vercel --cloud-file vercel-env.json --contract env.contract.ts
-env-typegen diff --cloud-provider cloudflare --cloud-file cloudflare-env.json --contract env.contract.ts
-env-typegen doctor --cloud-provider aws --cloud-file aws-env.json --contract env.contract.ts
+env-typegen check --cloud-provider vercel --cloud-file vercel-env.json --contract env.contract.mjs
+env-typegen diff --cloud-provider cloudflare --cloud-file cloudflare-env.json --contract env.contract.mjs
+env-typegen check --cloud-provider aws --cloud-file aws-env.json --contract env.contract.mjs
 ```
 
 ## Typical workflows
@@ -92,14 +90,14 @@ env-typegen doctor --cloud-provider aws --cloud-file aws-env.json --contract env
 
 ### Workflow 2: CI contract gate
 
-1. Define `env.contract.ts`.
+1. Define `env.contract.mjs`.
 2. Run `check` in pull requests.
 3. Fail pipeline if contract violations are detected.
 
 ### Workflow 3: release drift control
 
 1. Compare staging and production targets with `diff`.
-2. Use `doctor` for prioritized remediation before deploy.
+2. Fix what it reports before deploying.
 
 ### Workflow 4: cloud parity validation
 
@@ -114,29 +112,25 @@ Import from `@xlameiro/env-typegen`:
   - `parseEnvFile`
   - `parseEnvFileContent`
   - `inferType`
-  - `inferTypes`
 - Generators:
   - `generateTypeScriptTypes`
   - `generateZodSchema`
   - `generateT3Env`
   - `generateDeclaration`
-- High-level orchestrators:
+- Pipeline:
   - `runGenerate`
-  - `runValidationCommand`
-- Integrations:
-  - `loadCloudSource`
-  - `loadPlugins`
-  - `applyContractPlugins`
-  - `applySourcePlugins`
-  - `applyReportPlugins`
+- Configuration and contract:
+  - `defineConfig`
+  - `loadConfig`
+  - `defineContract`
+  - `loadContract`
 
 ## Important semantics
 
 - Strict mode is enabled by default for validation commands.
 - `--no-strict` downgrades undeclared variables to warnings.
-- Paths are resolved from the current working directory.
+- Paths in flags are resolved from the current working directory, and paths in the config file from its own directory.
 - If contract path is omitted, env-typegen auto-discovers:
-  - `env.contract.ts`
   - `env.contract.mjs`
   - `env.contract.js`
 
@@ -158,7 +152,7 @@ Import from `@xlameiro/env-typegen`:
 If the user asks about:
 
 - "how to start" -> `getting-started.mdx`
-- "contract validation" / "drift" / "doctor" -> `validation.mdx`
+- "contract validation" / "drift" -> `validation.mdx`
 - "which generator should I use" -> `generators.mdx`
 - "CLI flags and defaults" -> `configuration.mdx`
 - "library API" / "programmatic use" -> `api.mdx`

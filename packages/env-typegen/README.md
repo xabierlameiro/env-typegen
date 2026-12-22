@@ -21,10 +21,9 @@ That's it. It finds `.env.example` and writes `src/env.ts`.
 
 ## What it generates
 
-From:
+From this `.env.example`:
 
 ```bash
-# .env.example
 DATABASE_URL=postgres://localhost/myapp
 NEXTAUTH_SECRET=changeme
 STRIPE_KEY=sk_test_placeholder
@@ -104,11 +103,10 @@ Zod schema or `@t3-oss/env-nextjs` config scaffold instead.
 `@xlameiro/env-typegen` reads `.env.example` and helps you:
 
 - generate TypeScript, Zod, t3-env, and declaration outputs
-- pull provider state via adapters (read-only)
 - validate real env files against explicit contracts
 - detect drift across multiple targets
 - produce CI-friendly JSON diagnostics
-- enforce deterministic merge gates with `verify`
+- fail CI with `check` and `diff`
 
 ## Installation
 
@@ -152,83 +150,23 @@ Multiple outputs in one run:
 npx @xlameiro/env-typegen -i .env.example -o src/env.ts -f typescript -f zod -f declaration
 ```
 
-## Validation and governance commands
+## Validation commands
 
 ```bash
-# Validate one source
+# Validate one environment against the contract
 npx @xlameiro/env-typegen check --env .env --contract env.contract.mjs
 
-# Compare drift across sources
+# Compare several environments
 npx @xlameiro/env-typegen diff --targets .env,.env.production --contract env.contract.mjs
 
-# Aggregated diagnostics
-npx @xlameiro/env-typegen doctor --env .env --targets .env,.env.production --contract env.contract.mjs
-
-# Read-only provider sync
-npx @xlameiro/env-typegen pull vercel --env preview
-
-# CI governance gate (fails on warnings and errors)
-npx @xlameiro/env-typegen verify --env .env --targets .env,.env.production --contract env.contract.mjs
-
-# Controlled apply (dry-run default)
-npx @xlameiro/env-typegen sync-apply vercel --env-file .env --config env-typegen.config.mjs --json
-
-# Controlled apply (write mode with explicit guards)
-npx @xlameiro/env-typegen sync-apply vercel \
-  --env production \
-  --env-file .env \
-  --config env-typegen.config.mjs \
-  --apply \
-  --preflight-file reports/preflight.json \
-  --confirmation-token "$(npx @xlameiro/env-typegen confirmation-token vercel --env production --env-file .env --config env-typegen.config.mjs)" \
-  --protected-branch \
-  --json
+# JSON report for CI
+npx @xlameiro/env-typegen check --env .env --json=pretty --output-file reports/env-check.json
 ```
 
-`pull` is read-only in v1 and does not push values to providers.
+Both exit with code `1` when they find an error, so either can block a merge.
 
-`sync-apply` runs in dry-run mode by default and requires explicit guards for apply mode, including a structured, HMAC-signed one-time confirmation token bound to provider/environment/change-set context.
-
-`confirmation-token` creates that token for the current change set. It needs `ENV_TYPEGEN_CONFIRMATION_SIGNING_KEY` (32 characters or more). Apply mode also needs `ENV_TYPEGEN_EVIDENCE_SIGNING_KEY`, so the evidence of a write is signed.
-
-Recommended CI policy:
-
-- PRs to `main` and protected branches should treat `verify` as blocking.
-- Feature branches can run the same command in advisory mode when needed.
-
-JSON output for CI:
-
-```bash
-npx @xlameiro/env-typegen verify --env .env --json=pretty --output-file reports/env-verify.json
-```
-
-Apply smoke check:
-
-```bash
-node qa-test/env-typegen-apply-smoke.mjs --mode=all
-```
-
-Promotion smoke check:
-
-```bash
-node qa-test/env-typegen-governance-promotion-smoke.mjs
-```
-
-Conformance smoke check:
-
-```bash
-node qa-test/env-typegen-conformance-smoke.mjs
-```
-
-Promotion policy:
-
-- Stage repositories from advisory-enforce to enforce before enabling apply.
-- Keep apply workflows restricted to protected branches with explicit guardrails.
-
-Conformance policy:
-
-- Run conformance smoke before promotion-stage transitions.
-- Enforce adapter contract v3 metadata and orchestration strategy checks in CI.
+Upgrading from 0.3? `verify`, `doctor`, `pull` and the `sync-*` commands were removed. See the
+[migration guide](https://github.com/xabierlameiro/env-typegen/blob/main/packages/env-typegen/MIGRATION.md).
 
 Strict mode is enabled by default. Use `--no-strict` to downgrade undeclared variables to warnings.
 
@@ -239,10 +177,11 @@ Validation commands can include cloud snapshot sources:
 ```bash
 npx @xlameiro/env-typegen check --cloud-provider vercel --cloud-file vercel-env.json --contract env.contract.mjs
 npx @xlameiro/env-typegen diff --cloud-provider cloudflare --cloud-file cloudflare-env.json --contract env.contract.mjs
-npx @xlameiro/env-typegen doctor --cloud-provider aws --cloud-file aws-env.json --contract env.contract.mjs
+npx @xlameiro/env-typegen check --cloud-provider aws --cloud-file aws-env.json --contract env.contract.mjs
 ```
 
-Supported providers: `vercel`, `cloudflare`, `aws`.
+Supported providers: `vercel`, `cloudflare`, `aws`. env-typegen reads the file that you export and never
+connects to the provider.
 
 ## Plugin hooks
 
@@ -257,23 +196,20 @@ Load plugins with repeated `--plugin` flags or via `plugins` in `env-typegen.con
 ## Programmatic API
 
 ```ts
-import {
-  runGenerate,
-  runValidationCommand,
-  parseEnvFile,
-  generateTypeScriptTypes,
-  loadCloudSource,
-  loadPlugins,
-} from "@xlameiro/env-typegen";
+import { generateZodSchema, parseEnvFile } from "@xlameiro/env-typegen";
+
+const schema = generateZodSchema(parseEnvFile(".env.example"));
 ```
+
+The [API reference](https://github.com/xabierlameiro/env-typegen/blob/main/content/docs/api.mdx)
+lists every export.
 
 ## Typical adoption path
 
 1. Start with generation-only output (`ts`, `zod`).
 2. Add `check` in CI for contract enforcement.
-3. Add `pull` to read provider state through adapters.
-4. Add `verify` as merge-blocking gate.
-5. Add `diff`, `doctor`, cloud snapshots, and plugins for advanced workflows.
+3. Add `diff` to compare environments.
+4. Add cloud snapshots and plugins when you need them.
 
 ## FAQ
 
@@ -283,20 +219,17 @@ No. It is framework-agnostic. The `t3` generator is optional.
 
 ### Can I use it without a contract file?
 
-Yes, but explicit contracts are recommended for governance and CI reliability.
+Yes, but an explicit contract also checks enums and ranges.
 
 ### Which command should I run in CI?
 
-Use `verify` as the final gate. Keep `check`, `diff`, and `doctor` for stage-specific diagnostics.
+`check` for the environment that you deploy, and `diff` when several must have the same variables.
 
 ## Docs and references
 
 - Website docs source: [`/content/docs`](https://github.com/xabierlameiro/env-typegen/tree/main/content/docs)
 - Package docs index: [`/packages/env-typegen/docs`](https://github.com/xabierlameiro/env-typegen/tree/main/packages/env-typegen/docs)
-- Policy packs guide: [`/packages/env-typegen/docs/policy-packs.md`](https://github.com/xabierlameiro/env-typegen/blob/main/packages/env-typegen/docs/policy-packs.md)
-- Sync apply guide: [`/packages/env-typegen/docs/sync-apply.md`](https://github.com/xabierlameiro/env-typegen/blob/main/packages/env-typegen/docs/sync-apply.md)
-- Governance promotion guide: [`/packages/env-typegen/docs/governance-promotion.md`](https://github.com/xabierlameiro/env-typegen/blob/main/packages/env-typegen/docs/governance-promotion.md)
-- Governance conformance guide: [`/packages/env-typegen/docs/governance-conformance.md`](https://github.com/xabierlameiro/env-typegen/blob/main/packages/env-typegen/docs/governance-conformance.md)
+- Migration guide: [`MIGRATION.md`](https://github.com/xabierlameiro/env-typegen/blob/main/packages/env-typegen/MIGRATION.md)
 - Changelog: [`CHANGELOG.md`](./CHANGELOG.md)
 
 ## Trust signals

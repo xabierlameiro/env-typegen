@@ -31,9 +31,9 @@ const softwareJsonLd = {
   featureList: [
     "Generate TypeScript env types from .env.example",
     "Generate Zod v4 schemas and @t3-oss/env-nextjs config",
-    "Validate environment contracts with check, diff, and doctor",
+    "Validate environment contracts with check and diff",
     "Detect drift across local and cloud snapshots (Vercel, Cloudflare, AWS)",
-    "Emit CI-friendly JSON reports for governance pipelines",
+    "Emit CI-friendly JSON reports",
   ],
   keywords:
     "env-typegen, environment variables, zod, t3-env, typescript, ci validation, config drift detection",
@@ -107,7 +107,7 @@ export default function HomePage() {
         >
           <section className="flex flex-col gap-8 text-center">
             <p className="text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-              Type-safe env generation + governance
+              Type-safe env generation + validation
             </p>
             <div className="mx-auto flex max-w-4xl flex-col gap-5">
               <h1 className="text-balance text-4xl font-bold tracking-tight sm:text-6xl">
@@ -156,11 +156,10 @@ export default function HomePage() {
               </p>
             </article>
             <article className="rounded-xl border border-border bg-card p-5 text-left">
-              <h2 className="text-lg font-semibold">Governance by default</h2>
+              <h2 className="text-lg font-semibold">Checks in CI</h2>
               <p className="mt-2 text-sm text-muted-foreground">
-                Use <code>check</code>, <code>diff</code>, and{" "}
-                <code>doctor</code> to enforce contracts and detect drift across
-                local and cloud environments.
+                Use <code>check</code> and <code>diff</code> to enforce
+                contracts and detect drift across local and cloud environments.
               </p>
             </article>
             <article className="rounded-xl border border-border bg-card p-5 text-left">
@@ -196,22 +195,18 @@ export default function HomePage() {
               </p>
               <p className="mt-2 text-muted-foreground">
                 $ npx @xlameiro/env-typegen check --env .env --contract
-                env.contract.ts
+                env.contract.mjs
               </p>
               <p className="mt-2 text-muted-foreground">
                 $ npx @xlameiro/env-typegen diff --targets .env,.env.production
-                --contract env.contract.ts
-              </p>
-              <p className="mt-2 text-muted-foreground">
-                $ npx @xlameiro/env-typegen doctor --env .env --targets
-                .env,.env.production --json
+                --contract env.contract.mjs
               </p>
             </article>
           </section>
 
           <section className="rounded-xl border border-border bg-card p-6 text-left">
             <h2 className="text-2xl font-semibold tracking-tight">
-              Built for teams that need reliable environment governance
+              Built for teams that need reliable environments
             </h2>
             <p className="mt-3 text-sm leading-7 text-muted-foreground">
               env-typegen is designed for teams that have moved beyond ad-hoc{" "}
@@ -223,10 +218,10 @@ export default function HomePage() {
             </p>
             <p className="mt-3 text-sm leading-7 text-muted-foreground">
               This approach reduces deployment risk, shortens onboarding for new
-              contributors, and gives platform teams a clear governance path
-              across local files, cloud snapshots, and release pipelines. It is
-              especially effective for repositories where multiple services,
-              environments, and contributors must stay aligned over time.
+              contributors, and gives platform teams a clear path across local
+              files, cloud snapshots, and release pipelines. It is especially
+              effective for repositories where multiple services, environments,
+              and contributors must stay aligned over time.
             </p>
           </section>
 

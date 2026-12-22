@@ -56,7 +56,7 @@ describe("validation command", () => {
     expect(relaxedExit).toBe(0);
   });
 
-  it("should run diff and doctor commands with JSON output", async () => {
+  it("should report the invalid target of a diff as JSON", async () => {
     const dir = await createTempDir("env-typegen-validation-cmd-");
     const contractPath = await createContractFile(dir);
     const envLocal = path.join(dir, ".env");
@@ -75,41 +75,10 @@ describe("validation command", () => {
       argv: ["--contract", contractPath, "--targets", `${envLocal},${envProd}`, "--json"],
     });
 
-    const doctorExit = await runValidationCommand({
-      command: "doctor",
-      argv: [
-        "--env",
-        envLocal,
-        "--contract",
-        contractPath,
-        "--targets",
-        `${envLocal},${envProd}`,
-        "--json=pretty",
-      ],
-    });
-
-    const lastJson = writes.at(-1) ?? "{}";
-    const parsed = JSON.parse(lastJson) as { recommendations?: string[] };
+    const report = JSON.parse(writes.at(-1) ?? "{}") as { issues: { environment: string }[] };
 
     expect(diffExit).toBe(1);
-    expect(doctorExit).toBe(1);
-    expect((parsed.recommendations ?? []).length).toBeGreaterThan(0);
-  });
-
-  it("should fail in verify mode when warnings exist", async () => {
-    const dir = await createTempDir("env-typegen-validation-cmd-");
-    const contractPath = await createContractFile(dir);
-    const envPath = path.join(dir, ".env");
-    await writeFile(envPath, "PORT=3000\nEXTRA=true\n", "utf8");
-
-    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
-
-    const exitCode = await runValidationCommand({
-      command: "verify",
-      argv: ["--env", envPath, "--contract", contractPath, "--no-strict", "--json"],
-    });
-
-    expect(exitCode).toBe(1);
+    expect(report.issues.map((issue) => issue.environment)).toContain(envProd);
   });
 
   it("should print help text and exit successfully", async () => {
@@ -127,23 +96,17 @@ describe("validation command", () => {
     expect(output).not.toContain("status: ok or warn");
   });
 
-  it("should document ok/fail exit statuses for diff and doctor help", async () => {
+  it("should document ok/fail exit statuses in the diff help", async () => {
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => undefined);
 
     const diffExitCode = await runValidationCommand({
       command: "diff",
       argv: ["--help"],
     });
-    const doctorExitCode = await runValidationCommand({
-      command: "doctor",
-      argv: ["--help"],
-    });
 
     const output = logSpy.mock.calls.map(([message]) => String(message)).join("\n");
     expect(diffExitCode).toBe(0);
-    expect(doctorExitCode).toBe(0);
     expect(output).toContain("Usage: env-typegen diff");
-    expect(output).toContain("Usage: env-typegen doctor");
     expect(output).toContain("status: ok");
     expect(output).not.toContain("status: ok or warn");
   });
@@ -321,7 +284,7 @@ describe("validation command", () => {
     expect(report.recommendations).toContain("plugin-applied");
   });
 
-  it("should include cloud sources in diff and doctor command executions", async () => {
+  it("should include cloud sources in diff", async () => {
     const dir = await createTempDir("env-typegen-validation-cmd-");
     const contractPath = path.join(dir, "env.contract.js");
     const cloudSnapshot = path.join(dir, "aws-env.json");
@@ -364,25 +327,8 @@ describe("validation command", () => {
         "--json",
       ],
     });
-    const doctorExit = await runValidationCommand({
-      command: "doctor",
-      argv: [
-        "--env",
-        envPath,
-        "--contract",
-        contractPath,
-        "--targets",
-        `${envPath},${targetPath}`,
-        "--cloud-provider",
-        "aws",
-        "--cloud-file",
-        cloudSnapshot,
-        "--json",
-      ],
-    });
 
     expect(diffExit).toBe(0);
-    expect(doctorExit).toBe(0);
   });
 
   it("should fallback to default diff targets when none are configured", async () => {
@@ -443,98 +389,6 @@ describe("validation command", () => {
         issues: { environment: string }[];
       };
       expect(report.issues.map((issue) => issue.environment)).not.toContain(".env.example");
-    } finally {
-      process.chdir(originalCwd);
-    }
-  });
-
-  it("should summarize missing target files in doctor output", async () => {
-    const dir = await createTempDir("env-typegen-validation-cmd-");
-    const contractPath = path.join(dir, "env.contract.js");
-    const envPath = path.join(dir, ".env");
-    const originalCwd = process.cwd();
-
-    await writeFile(
-      contractPath,
-      [
-        "export default {",
-        "  schemaVersion: 1,",
-        "  variables: {",
-        '    PORT: { expected: { type: "number" }, required: true, clientSide: false },',
-        "  },",
-        "};",
-        "",
-      ].join("\n"),
-      "utf8",
-    );
-    await writeFile(envPath, "PORT=3000\n", "utf8");
-
-    const writes: string[] = [];
-    vi.spyOn(process.stdout, "write").mockImplementation((chunk: string | Uint8Array) => {
-      writes.push(String(chunk));
-      return true;
-    });
-
-    try {
-      process.chdir(dir);
-      const exitCode = await runValidationCommand({
-        command: "doctor",
-        argv: ["--env", envPath, "--contract", contractPath, "--json"],
-      });
-
-      expect(exitCode).toBe(1);
-      const report = JSON.parse(writes.at(-1) ?? "{}") as {
-        summary: { errors: number };
-        issues: { environment: string; key: string; message: string }[];
-      };
-      const missingTargetIssue = report.issues.find(
-        (issue) => issue.environment === ".env.production" && issue.key === "*",
-      );
-      expect(report.summary.errors).toBe(1);
-      expect(missingTargetIssue?.message).toContain("was not found; treating as empty");
-    } finally {
-      process.chdir(originalCwd);
-    }
-  });
-
-  it("should not duplicate missing .env warning in doctor output", async () => {
-    const dir = await createTempDir("env-typegen-validation-cmd-");
-    const contractPath = path.join(dir, "env.contract.js");
-    const originalCwd = process.cwd();
-
-    await writeFile(
-      contractPath,
-      [
-        "export default {",
-        "  schemaVersion: 1,",
-        "  variables: {",
-        '    PORT: { expected: { type: "number" }, required: true, clientSide: false },',
-        "  },",
-        "};",
-        "",
-      ].join("\n"),
-      "utf8",
-    );
-
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
-
-    try {
-      process.chdir(dir);
-      const exitCode = await runValidationCommand({
-        command: "doctor",
-        argv: ["--contract", contractPath, "--json"],
-      });
-
-      expect(exitCode).toBe(1);
-      const warningMessages = warnSpy.mock.calls
-        .map(([message]) => String(message))
-        .filter((message) => message.includes("Target file not found"));
-      const envWarnings = warningMessages.filter((message) =>
-        message.includes("Target file not found: .env — treating as empty"),
-      );
-
-      expect(envWarnings).toHaveLength(1);
     } finally {
       process.chdir(originalCwd);
     }

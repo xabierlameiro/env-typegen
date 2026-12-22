@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Why env-typegen exists and who it helps",
   description:
-    "Understand the goals behind env-typegen, the teams it serves, and the workflow it enables for typed environment contracts, validation, and CI governance.",
+    "Understand the goals behind env-typegen, the teams it serves, and the workflow it enables for typed environment contracts, validation, and CI checks.",
 };
 
 export default function AboutPage() {
@@ -58,12 +58,12 @@ export default function AboutPage() {
             </li>
             <li>
               <strong>Maintainers and SREs</strong> who want machine-readable,
-              auditable checks inside pull requests and deployment pipelines for
-              governance and compliance.
+              auditable checks inside pull requests and deployment pipelines.
             </li>
             <li>
-              <strong>Open-source projects</strong> seeking to improve contributor
-              onboarding by making environment setup explicit and validated.
+              <strong>Open-source projects</strong> seeking to improve
+              contributor onboarding by making environment setup explicit and
+              validated.
             </li>
           </ul>
         </section>
@@ -81,13 +81,13 @@ export default function AboutPage() {
               promoted.
             </li>
             <li>
-              Add drift and doctor commands to CI for auditable environment
-              governance.
+              Add <code>check</code> and <code>diff</code> to CI to catch drift
+              before a release.
             </li>
           </ol>
           <p className="text-sm leading-7 text-muted-foreground">
             This phased path keeps adoption incremental: teams can start with
-            type generation and add governance checks when they are ready.
+            type generation and add checks when they are ready.
           </p>
         </section>
         <section className="space-y-3">
@@ -124,20 +124,22 @@ export default function AboutPage() {
           </p>
         </section>
         <section className="space-y-3">
-          <h2 className="text-xl font-semibold tracking-tight">Core principles</h2>
+          <h2 className="text-xl font-semibold tracking-tight">
+            Core principles
+          </h2>
           <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
             <li>
               <strong>Single source of truth:</strong> .env.example becomes the
               contract—not separate docs, schemas, or runtime validation code.
             </li>
             <li>
-              <strong>Type safety first:</strong> Generate TypeScript, Zod, t3-env,
-              and declaration files automatically to keep types in sync with
-              actual requirements.
+              <strong>Type safety first:</strong> Generate TypeScript, Zod,
+              t3-env, and declaration files automatically to keep types in sync
+              with actual requirements.
             </li>
             <li>
-              <strong>Shift left on errors:</strong> Catch configuration problems
-              in development or CI, not in production.
+              <strong>Shift left on errors:</strong> Catch configuration
+              problems in development or CI, not in production.
             </li>
             <li>
               <strong>Governance at scale:</strong> Enable teams to validate

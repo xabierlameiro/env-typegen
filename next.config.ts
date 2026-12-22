@@ -67,10 +67,31 @@ const securityHeaders = [
   },
 ];
 
+const MIGRATION_GUIDE_URL =
+  "https://github.com/xabierlameiro/env-typegen/blob/main/packages/env-typegen/MIGRATION.md";
+
+// Pages about features that 0.4.0 removed.
+const removedDocs = [
+  "governance-chaos-and-slo",
+  "governance-conformance",
+  "governance-promotion",
+  "governance-trust-model",
+  "operations",
+  "policy-packs",
+  "sync-apply",
+];
+
 const nextConfig: NextConfig = {
   // Cache Components: enables 'use cache' directive for fine-grained server-side caching.
   // See: https://nextjs.org/docs/app/api-reference/directives/use-cache
   cacheComponents: true,
+  async redirects() {
+    return removedDocs.map((slug) => ({
+      source: `/docs/${slug}`,
+      destination: MIGRATION_GUIDE_URL,
+      permanent: true,
+    }));
+  },
   async headers() {
     return [
       {

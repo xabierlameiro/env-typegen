@@ -1,15 +1,14 @@
 ---
 title: Overview
-description: env-typegen turns .env.example files into typed artifacts and enforces environment contracts with pull, diff, and verify governance workflows.
+description: env-typegen turns .env.example files into typed artifacts and checks real environments against a contract.
 ---
 
-env-typegen combines code generation and governance in one workflow:
+env-typegen generates code from your env file and checks your environments against it:
 
 - Generate typed artifacts from `.env.example`
-- Pull provider state through adapters
 - Validate real environments against a contract
 - Detect drift before production deploys
-- Enforce CI gates with `verify`
+- Fail CI with `check` and `diff`
 - Export JSON diagnostics for CI and automation
 
 ## Why teams adopt env-typegen
@@ -17,7 +16,7 @@ env-typegen combines code generation and governance in one workflow:
 | Problem                                    | How env-typegen helps                                      |
 | ------------------------------------------ | ---------------------------------------------------------- |
 | Manual env typing is repetitive            | Generates TypeScript, Zod, t3-env, and declaration outputs |
-| Runtime config drifts silently             | Validates sources with `check`, `diff`, and `doctor`       |
+| Runtime config drifts silently             | Validates sources with `check` and `diff`                  |
 | CI pipelines need machine-readable signals | Emits compact or pretty JSON reports                       |
 | Multi-platform env parity is hard          | Supports cloud snapshots from Vercel, Cloudflare, and AWS  |
 
@@ -31,8 +30,6 @@ env-typegen combines code generation and governance in one workflow:
 | `.env.example`              | Ambient `.d.ts` for `NodeJS.ProcessEnv`           |
 | Contract + source (`check`) | Compliance report for one environment             |
 | Contract + targets (`diff`) | Drift report across multiple sources              |
-| `check` + `diff` (`doctor`) | Prioritized diagnostics and recommendations       |
-| Contract + drift (`verify`) | Deterministic CI gate (warning/error => fail)     |
 | Optional plugins            | Contract, source, and report transformation hooks |
 
 ## Quick start
@@ -44,20 +41,20 @@ env-typegen --input .env.example --output env.generated.ts --format ts
 # Validate one env source against a contract (strict by default)
 env-typegen check --env .env --contract env.contract.mjs
 
-# CI gate
-env-typegen verify --env .env --contract env.contract.mjs
+# Compare two environments
+env-typegen diff --targets .env,.env.production --contract env.contract.mjs
 ```
 
 ## Choose your path
 
-| Goal                           | Start here                                  |
-| ------------------------------ | ------------------------------------------- |
-| Generate typed outputs quickly | [Getting Started](/docs/getting-started)    |
-| Enforce env governance in CI   | [Validation & Governance](/docs/validation) |
-| Understand the product vision  | [Manifesto](/docs/manifesto)                |
-| Tune CLI behavior and defaults | [Configuration](/docs/configuration)        |
-| Pick the right output format   | [Generators](/docs/generators)              |
-| Integrate with custom scripts  | [Programmatic API](/docs/api)               |
+| Goal                           | Start here                               |
+| ------------------------------ | ---------------------------------------- |
+| Generate typed outputs quickly | [Getting Started](/docs/getting-started) |
+| Check environments in CI       | [Validation](/docs/validation)           |
+| Understand the product vision  | [Manifesto](/docs/manifesto)             |
+| Tune CLI behavior and defaults | [Configuration](/docs/configuration)     |
+| Pick the right output format   | [Generators](/docs/generators)           |
+| Integrate with custom scripts  | [Programmatic API](/docs/api)            |
 
 ## Common use cases
 
@@ -74,7 +71,7 @@ No. It works for any Node.js or TypeScript project. The `t3` generator is option
 
 ### Can I adopt it incrementally?
 
-Yes. Start with generation-only output, then add `check`, `diff`, and `doctor` in CI as contracts mature.
+Yes. Start with generation-only output, then add `check` and `diff` in CI.
 
 ### Can I validate cloud environments without direct API calls?
 
@@ -84,7 +81,7 @@ Yes. Validation commands accept snapshot JSON files for Vercel, Cloudflare, and 
 
 - [Getting Started](/docs/getting-started)
 - [Configuration](/docs/configuration)
-- [Validation & Governance](/docs/validation)
+- [Validation](/docs/validation)
 - [Generators](/docs/generators)
 - [Programmatic API](/docs/api)
 - [Manifesto](/docs/manifesto)

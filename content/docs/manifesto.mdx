@@ -3,7 +3,7 @@ title: Manifesto
 description: Why env-typegen exists, what problems it solves, and what it intentionally does not try to be.
 ---
 
-## Configuration should be governed, not guessed
+## Configuration should be checked, not guessed
 
 Environment variables are infrastructure contracts, not incidental strings.
 When contracts are scattered across `.env.example`, runtime checks, and tribal knowledge, teams ship risk.
@@ -13,36 +13,32 @@ env-typegen exists to make configuration explicit, typed, and enforceable.
 ## Our principles
 
 - One source of truth for configuration contracts.
-- Generation and governance must coexist.
+- Generation and validation must share one contract.
 - CI should fail deterministically on risky drift.
-- Provider integration should be adapter-first and read-safe by default.
+- The tool never writes to a provider.
 - Diagnostics must be useful for humans and automation.
 
 ## The lifecycle we optimize for
 
 1. Define your contract once.
 2. Generate typed artifacts.
-3. Pull provider state when needed.
-4. Compare and diagnose drift.
-5. Verify as the final merge/deploy gate.
-
-This is why `verify` is designed to fail on warnings and errors.
+3. Check each environment before it is deployed.
+4. Compare environments to find drift.
 
 ## What env-typegen is not
 
 - It is not a secrets manager.
 - It is not a deployment orchestrator.
 - It is not a replacement for cloud IAM or vault tooling.
-- It is not a write-heavy sync engine by default.
+- It does not sync variables with a provider.
 
-env-typegen focuses on contract correctness and drift governance.
+env-typegen focuses on contract correctness and drift detection.
 
 ## Adoption model
 
 - Start small: generation only.
 - Add `check` for contract correctness.
-- Add `pull` and `diff` for multi-environment visibility.
-- Add `verify` to block unsafe merges.
+- Add `diff` to compare environments.
 - Extend with snapshots and plugins as complexity grows.
 
 ## Promise to users

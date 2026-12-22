@@ -61,32 +61,3 @@ export function generateTypeScriptTypes(parsed: ParsedEnvFile): string {
 
   return lines.join("\n") + "\n";
 }
-
-/**
- * Generates a runtime `validateEnv()` function that throws when any required
- * environment variable is absent from `process.env`.
- */
-export function generateEnvValidation(parsed: ParsedEnvFile): string {
-  const required = parsed.vars.filter((v) => v.isRequired).map((v) => v.key);
-  const lines: string[] = [];
-
-  lines.push(GENERATED_HEADER, "", "export function validateEnv(): void {");
-
-  if (required.length === 0) {
-    lines.push("  // No required environment variables defined");
-  } else {
-    const keyList = required.map((key) => JSON.stringify(key)).join(", ");
-    lines.push(
-      `  const required = [${keyList}];`,
-      "  for (const key of required) {",
-      "    if (!process.env[key]) {",
-      "      throw new Error(`Missing required environment variable: ${key}`);",
-      "    }",
-      "  }",
-    );
-  }
-
-  lines.push("}");
-
-  return lines.join("\n") + "\n";
-}

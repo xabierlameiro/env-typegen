@@ -1,6 +1,6 @@
 ---
 title: Getting Started
-description: Install env-typegen, generate typed outputs in minutes, then adopt pull/diff/verify as your governance lifecycle.
+description: Install env-typegen, generate typed outputs in minutes, then check your environments with check and diff.
 ---
 
 ## Installation
@@ -51,17 +51,14 @@ env-typegen -i .env.example -o env.generated.ts -f ts --watch
 Create `env.contract.mjs` in your project root:
 
 ```typescript
-export default {
-  schemaVersion: 1,
-  variables: {
-    PORT: { expected: { type: "number" }, required: true, clientSide: false },
-    NEXT_PUBLIC_APP_URL: {
-      expected: { type: "url" },
-      required: true,
-      clientSide: true,
-    },
-  },
-};
+import { defineContract } from "@xlameiro/env-typegen";
+
+export default defineContract({
+  vars: [
+    { name: "PORT", expectedType: "number", required: true },
+    { name: "NEXT_PUBLIC_APP_URL", expectedType: "url", required: true },
+  ],
+});
 ```
 
 ## 5) Validate environment files against that contract
@@ -72,30 +69,14 @@ env-typegen check --env .env --contract env.contract.mjs
 
 # Compare drift across multiple sources
 env-typegen diff --targets .env,.env.example,.env.production --contract env.contract.mjs
-
-# Aggregate and prioritize diagnostics
-env-typegen doctor --env .env --targets .env,.env.example,.env.production --contract env.contract.mjs
-
-# Deterministic CI gate
-env-typegen verify --env .env --targets .env,.env.production --contract env.contract.mjs
 ```
 
-`verify` is the governance gate command. It returns exit code `1` when warnings or errors exist.
+Both return exit code `1` when they find an error, so they can block a merge.
 
-## 6) Pull provider state (read-only)
-
-Add providers in your config and pull by logical environment:
+## 6) Export JSON output for CI pipelines
 
 ```bash
-env-typegen pull vercel --env preview
-```
-
-Use `pull` to inspect and normalize remote state before drift checks. It does not write back to the provider.
-
-## 7) Export JSON output for CI pipelines
-
-```bash
-env-typegen verify --env .env --json=pretty --output-file reports/env-verify.json
+env-typegen check --env .env --json=pretty --output-file reports/env-check.json
 ```
 
 For direct Node.js runtime execution, prefer `.mjs` or `.js` for contract files.
@@ -109,9 +90,8 @@ All command paths (`--env`, `--contract`, `--targets`, and `--output-file`) are 
 
 1. Start with generation-only (`ts` + `zod`) to remove manual typing.
 2. Add `check` in CI to enforce required variables and types.
-3. Add `pull` and provider config to inspect remote state safely.
-4. Add `verify` as the merge-blocking governance gate.
-5. Add `diff`, `doctor`, cloud snapshots, and plugins when your team needs deeper diagnostics.
+3. Add `diff` to compare environments.
+4. Add cloud snapshots and plugins when you need them.
 
 ## FAQ
 
@@ -121,4 +101,4 @@ No. You can start with one format and add more over time with repeated `--format
 
 ### What if I do not have `env.contract.mjs` yet?
 
-env-typegen can bootstrap from `.env.example`, but explicit contracts are recommended for governance.
+env-typegen can bootstrap from `.env.example`, but an explicit contract also checks enums and ranges.
