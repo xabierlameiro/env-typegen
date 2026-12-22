@@ -1,8 +1,10 @@
-import { mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { CONFIG_FILE_NAMES, loadCommandConfig } from "../src/config.js";
+import { CONTRACT_FILE_NAMES, EXAMPLE_FILE_NAMES, locateContract } from "../src/contract.js";
 import type { RunGenerateOptions } from "../src/pipeline.js";
 import { startWatch } from "../src/watch.js";
 
@@ -29,21 +31,29 @@ afterEach(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-function toOptions(source: string): RunGenerateOptions {
-  return {
-    ...(source.endsWith(".mjs") ? { contract: file(source) } : { input: file(source) }),
-    output: file("env.ts"),
-    generators: ["typescript"],
-    cwd: dir,
+/** Starts like the CLI does, without its command line. */
+async function start(): Promise<void> {
+  const resolve = async (): Promise<RunGenerateOptions> => {
+    const config = (await loadCommandConfig(undefined, dir))?.config;
+    const [source] = locateContract({
+      cwd: dir,
+      schemaFile: config?.schemaFile,
+      configInput: config?.input,
+    });
+    return {
+      ...(source?.kind === "contract" ? { contract: source.path } : { input: source?.path ?? "" }),
+      output: file("env.ts"),
+      generators: ["typescript"],
+      cwd: dir,
+    };
   };
-}
-
-async function start(
-  source: string,
-  reload: () => Promise<RunGenerateOptions> = async () => toOptions(source),
-): Promise<void> {
-  const configPaths = [file("env-typegen.config.mjs")];
-  stop = await startWatch({ runOptions: toOptions(source), configPaths, reload });
+  stop = await startWatch({
+    runOptions: await resolve(),
+    configPaths: CONFIG_FILE_NAMES.map((name) => file(name)),
+    candidates: [...CONTRACT_FILE_NAMES, ...EXAMPLE_FILE_NAMES].map((name) => file(name)),
+    cwd: dir,
+    reload: resolve,
+  });
 }
 
 const waitForOutput = (text: string) =>
@@ -58,7 +68,7 @@ const waitForMessage = (text: string) =>
 describe("startWatch", () => {
   it("should generate when it starts and after a change", async () => {
     await write(".env.example", "FIRST=1\n");
-    await start(".env.example");
+    await start();
     await waitForOutput("FIRST");
     expect(messages.at(-1)).toBe("Watching .env.example for changes...");
 
@@ -69,7 +79,7 @@ describe("startWatch", () => {
 
   it("should notice every time that an editor replaces the file", async () => {
     await write(".env.example", "FIRST=1\n");
-    await start(".env.example");
+    await start();
 
     await rm(file(".env.example"));
     await write(".env.example", "SECOND=1\n");
@@ -80,14 +90,14 @@ describe("startWatch", () => {
     await waitForOutput("THIRD");
 
     await rm(file(".env.example"));
-    await waitForMessage("File not found");
+    await waitForMessage("No input file found");
     await write(".env.example", "FOURTH=1\n");
     await waitForOutput("FOURTH");
   });
 
   it("should keep the last valid output while the contract has an error", async () => {
     await write("env.contract.mjs", contract("FIRST"));
-    await start("env.contract.mjs");
+    await start();
     await waitForOutput("FIRST");
 
     await write("env.contract.mjs", "export default {");
@@ -100,7 +110,7 @@ describe("startWatch", () => {
 
   it("should start with an error in the content", async () => {
     await write("env.contract.mjs", "export default {");
-    await start("env.contract.mjs");
+    await start();
     await waitForMessage("Could not load");
     await write("env.contract.mjs", contract("FIXED"));
     await waitForOutput("FIXED");
@@ -108,25 +118,61 @@ describe("startWatch", () => {
 
   it("should watch what a new configuration says", async () => {
     await write(".env.example", "FIRST=1\n");
-    await write("other.env", "OTHER=1\n");
-    const reload = vi
-      .fn<() => Promise<RunGenerateOptions>>()
-      .mockRejectedValueOnce(new Error("bad configuration"))
-      .mockResolvedValue(toOptions("other.env"));
-    await start(".env.example", reload);
+    await start();
 
-    await write("env-typegen.config.mjs", "1");
-    await waitForMessage("bad configuration");
-    await write("env-typegen.config.mjs", "2 ");
+    await write("env-typegen.config.mjs", "export default { inputs: 1 };");
+    await waitForMessage("Did you mean `input`?");
+    // The directory does not exist yet.
+    await write("env-typegen.config.mjs", 'export default { input: "later/other.env" };');
+    await waitForMessage("File not found");
+    await mkdir(file("later"));
+    await write("later/other.env", "OTHER=1\n");
     await waitForOutput("OTHER");
-    await write("other.env", "CHANGED=1\n");
+    await write("later/other.env", "CHANGED=1\n");
     await waitForOutput("CHANGED");
-    expect(reload).toHaveBeenCalledTimes(2);
+
+    await rm(file("env-typegen.config.mjs"));
+    await waitForOutput("FIRST");
+  });
+
+  it("should use a contract from when it is created until it is removed", async () => {
+    await write(".env.example", "EXAMPLE=1\n");
+    await start();
+    await write("env.contract.mjs", contract("CONTRACT"));
+    await waitForOutput("CONTRACT");
+    await rm(file("env.contract.mjs"));
+    await waitForOutput("EXAMPLE");
+  });
+
+  it("should notice a directory that is replaced", async () => {
+    await write("env-typegen.config.mjs", 'export default { input: "conf/a.env" };');
+    await mkdir(file("conf"));
+    await write("conf/a.env", "FIRST=1\n");
+    await start();
+
+    for (const name of ["SECOND", "THIRD"]) {
+      await rm(file("conf"), { recursive: true });
+      await mkdir(file("conf"));
+      await write("conf/a.env", `${name}=1\n`);
+      await waitForOutput(name);
+      await write("conf/a.env", `${name}_AGAIN=1\n`);
+      await waitForOutput(`${name}_AGAIN`);
+    }
+  });
+
+  it("should load a CommonJS contract again", async () => {
+    const commonJs = (name: string) => contract(name).replace("export default", "module.exports =");
+    await write("package.json", '{ "type": "commonjs" }');
+    await write("env.contract.js", commonJs("FIRST"));
+    await start();
+    await waitForOutput("FIRST");
+    await write("env.contract.js", commonJs("SECOND"));
+    await waitForOutput("SECOND");
   });
 
   it("should ignore other files, and its own output", async () => {
     await write(".env.example", "FIRST=1\n");
-    await start(".env.example");
+    await start();
     await write("other.txt", "x");
     await new Promise((resolve) => setTimeout(resolve, 600));
     // macOS can notify late that .env.example was created, so only the names matter.
@@ -136,7 +182,7 @@ describe("startWatch", () => {
 
   it("should stop", async () => {
     await write(".env.example", "FIRST=1\n");
-    await start(".env.example");
+    await start();
     const { mtimeMs } = await stat(file("env.ts"));
     await stop?.();
     await write(".env.example", "SECOND=1\n");

@@ -196,6 +196,17 @@ describe("TypeScript contract and configuration", () => {
   });
 });
 
+describe("a package.json with commonjs", () => {
+  it("should say how to load a TypeScript contract", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "env-typegen-int-cjs-"));
+    await writeFile(path.join(dir, "package.json"), '{ "type": "commonjs" }');
+    await writeFile(path.join(dir, "env.contract.ts"), "export default { vars: [] };\n");
+    const { stderr } = spawnSync("node", [DIST_CLI], { cwd: dir, encoding: "utf8" });
+    expect(stderr).toContain("Rename it to .mts");
+    await rm(dir, { recursive: true, force: true });
+  });
+});
+
 describe("process of the built CLI", () => {
   let dir: string;
 

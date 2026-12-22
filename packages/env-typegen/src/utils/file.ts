@@ -1,4 +1,17 @@
-import { mkdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { constants } from "node:fs";
+import {
+  access,
+  chmod,
+  mkdir,
+  readFile,
+  readlink,
+  realpath,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 import { setTimeout } from "node:timers/promises";
 
@@ -36,6 +49,16 @@ export function hasSameContent(left: string, right: string): boolean {
   return left.replaceAll("\r\n", "\n") === right.replaceAll("\r\n", "\n");
 }
 
+/** The file that a link points to, even if it does not exist yet. */
+async function followLinks(filePath: string): Promise<string> {
+  try {
+    return await realpath(filePath);
+  } catch {
+    const link = await readlink(filePath).catch(() => undefined);
+    return link === undefined ? filePath : followLinks(path.resolve(path.dirname(filePath), link));
+  }
+}
+
 const IN_USE_CODES = new Set(["EACCES", "EBUSY", "EPERM"]);
 
 /**
@@ -64,13 +87,15 @@ export async function writeOutput(filePath: string, content: string): Promise<bo
   const current = await readIfExists(filePath);
   if (current !== undefined && hasSameContent(current, content)) return false;
 
-  await mkdir(path.dirname(filePath), { recursive: true });
   // Replacing a link would leave the file it points to outdated.
-  const target = current === undefined ? path.resolve(filePath) : await realpath(filePath);
-  const temporary = `${target}.${process.pid}.tmp`;
+  const target = await followLinks(path.resolve(filePath));
+  await mkdir(path.dirname(target), { recursive: true });
+  // Replacing a file does not need permission to write it, so it is asked first.
+  if (current !== undefined) await access(target, constants.W_OK);
+  const temporary = `${target}.${randomUUID()}.tmp`;
   try {
-    const mode = current === undefined ? undefined : (await stat(target)).mode;
-    await writeFile(temporary, content, { encoding: "utf8", ...(mode !== undefined && { mode }) });
+    await writeFile(temporary, content, "utf8");
+    if (current !== undefined) await chmod(temporary, (await stat(target)).mode);
     await replaceFile(temporary, target);
   } catch (err) {
     await rm(temporary, { force: true });

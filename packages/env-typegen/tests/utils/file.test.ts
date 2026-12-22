@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import {
+  chmod,
   lstat,
-  mkdir,
   mkdtemp,
   open,
   readdir,
@@ -126,16 +126,12 @@ describe("writeOutput", () => {
     await rm(tempDir, { recursive: true });
   });
 
-  it("should keep the previous file when it fails", async () => {
+  it("should allow several writes at the same time", async () => {
     const tempDir = await mkdtemp(path.join(tmpdir(), "envtypegen-"));
     const filePath = path.join(tempDir, "output.ts");
-    await writeFile(filePath, "previous");
-    // Something else is where the temporary file goes.
-    await mkdir(`${filePath}.${process.pid}.tmp/x`, { recursive: true });
-
-    await expect(writeOutput(filePath, "next")).rejects.toThrow();
-    expect(await readFile(filePath, "utf8")).toBe("previous");
-
+    await Promise.all(["a", "b", "c"].map(async (content) => writeOutput(filePath, content)));
+    expect(["a", "b", "c"]).toContain(await readFile(filePath, "utf8"));
+    expect(await readdir(tempDir)).toEqual(["output.ts"]);
     await rm(tempDir, { recursive: true });
   });
 
@@ -143,14 +139,27 @@ describe("writeOutput", () => {
     const tempDir = await mkdtemp(path.join(tmpdir(), "envtypegen-"));
     const filePath = path.join(tempDir, "output.ts");
     const link = path.join(tempDir, "link.ts");
-    await writeFile(filePath, "previous", { mode: 0o600 });
+    await writeFile(filePath, "previous", "utf8");
+    // More than what the umask allows.
+    await chmod(filePath, 0o666);
     await symlink(filePath, link);
 
     await writeOutput(link, "next");
     expect(await readFile(filePath, "utf8")).toBe("next");
-    expect((await stat(filePath)).mode & 0o777).toBe(0o600);
+    expect((await stat(filePath)).mode & 0o777).toBe(0o666);
     expect((await lstat(link)).isSymbolicLink()).toBe(true);
     expect(await readdir(tempDir)).toEqual(["link.ts", "output.ts"]);
+
+    await rm(tempDir, { recursive: true });
+  });
+
+  it.skipIf(process.platform === "win32")("should write where a broken link points", async () => {
+    const tempDir = await mkdtemp(path.join(tmpdir(), "envtypegen-"));
+    await symlink("./real/output.ts", path.join(tempDir, "link.ts"));
+
+    await writeOutput(path.join(tempDir, "link.ts"), "next");
+    expect(await readFile(path.join(tempDir, "real/output.ts"), "utf8")).toBe("next");
+    expect((await lstat(path.join(tempDir, "link.ts"))).isSymbolicLink()).toBe(true);
 
     await rm(tempDir, { recursive: true });
   });
