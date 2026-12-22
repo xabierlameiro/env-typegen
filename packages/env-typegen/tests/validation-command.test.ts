@@ -73,7 +73,7 @@ describe("check and diff", () => {
       const generated = path.join(dir, "env.ts");
       await runCli(["-o", generated], dir);
       expect(await readFile(generated, "utf8")).toContain("PORT: number");
-      expect(stdout.join("\n")).toMatch(/Found .*env\.contract\.mjs \(1 variable\)/);
+      expect(stderr.join("\n")).toMatch(/Found .*env\.contract\.mjs \(1 variable\)/);
 
       await runCli(["-o", generated, "--input", path.join(dir, ".env.example")], dir);
       expect(await readFile(generated, "utf8")).toContain("OTHER: number");
@@ -111,6 +111,7 @@ describe("check and diff", () => {
       ["transformContract: async (contract) => contract", "transformContract"],
       ["transformReport: () => undefined", "transformReport"],
       ["transformReport: () => ({})", "transformReport"],
+      ['transformReport: () => ({ status: "ok", summary: {}, issues: [] })', "transformReport"],
     ])("should reject a plugin with %s", async (hook, name) => {
       await write({
         "env.contract.mjs": contractSource(PORT),
@@ -225,7 +226,11 @@ describe("check and diff", () => {
         vars: [{ name: "PORT", expectedType: "number", required: true } as const],
       };
       const fromCode = validateEnv(contract, values, { source: "file", environment: ".env" });
-      expect((await report("check")).issues).toEqual(fromCode.issues);
+      const issues = (await report("check")).issues.map(({ file, line, ...issue }) => {
+        expect([file, typeof line]).toEqual([".env", "number"]);
+        return issue;
+      });
+      expect(issues).toEqual(fromCode.issues);
     });
 
     it("should not show the content of a malformed cloud snapshot", async () => {
@@ -286,7 +291,7 @@ describe("check and diff", () => {
     expect(await run(command, "--help")).toBe(0);
     const help = stdout.join("\n");
     expect(help).toContain(`Usage: env-typegen ${command}`);
-    expect(help).toContain("status: ok");
+    expect(help).toContain("Exit codes:");
     expect(help).toContain("--max-warnings");
   });
 });

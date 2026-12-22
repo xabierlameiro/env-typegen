@@ -1,0 +1,149 @@
+---
+title: CLI Reference
+description: Commands, options, exit codes and reports of the env-typegen CLI.
+---
+
+`env-typegen` without a command is the same as `env-typegen generate`. Flags win over the
+[configuration file](/docs/configuration).
+
+## Exit codes
+
+| Code | Meaning                                                                                  |
+| ---- | ---------------------------------------------------------------------------------------- |
+| `0`  | No problems. Warnings do not count, unless there are more than `--max-warnings`          |
+| `1`  | The variables or the generated files have problems                                       |
+| `2`  | The command could not run: wrong usage, configuration, contract, missing file or a crash |
+
+In CI, `1` means that your environment needs a fix, and `2` that the command does.
+
+## Output
+
+The result goes to stdout: the report, or the code with `--stdout`. Warnings and progress messages go to
+stderr, so you can redirect or parse stdout safely.
+
+### JSON
+
+`--json` works in `check`, `diff` and `generate --check`. The output follows
+[`report.v1.json`](https://github.com/xabierlameiro/env-typegen/blob/main/packages/env-typegen/schemas/report.v1.json),
+which is also in the package as `@xlameiro/env-typegen/schemas/report.v1.json`. `status` is `ok`, `fail`
+when there are errors, or `error` when the command could not finish.
+
+```json
+{
+  "schemaVersion": 1,
+  "status": "error",
+  "error": { "message": "File not found: /app/.env" }
+}
+```
+
+### GitHub Actions
+
+`--reporter github` shows each problem as an annotation, in its file and line when they are known:
+
+```yaml
+- run: npx @xlameiro/env-typegen check --env .env.staging --reporter github
+- run: npx @xlameiro/env-typegen --check --reporter github
+```
+
+## Commands
+
+{/* cli-reference:start */}
+
+### `generate`
+
+Generate types and schemas. It is the default command.
+
+```bash
+env-typegen [generate] [options]
+
+# Example
+env-typegen -f ts -f zod -o src/env.ts
+```
+
+| Option                     | Default                | Description                                                     |
+| -------------------------- | ---------------------- | --------------------------------------------------------------- |
+| `--contract <path>`        | `env.contract.*`       | Contract file                                                   |
+| `--input <path>`, `-i`     | `.env.example`         | Env file to deduce the contract from                            |
+| `--plugin <path>`          |                        | Plugin module. Repeatable                                       |
+| `--config <path>`, `-c`    | `env-typegen.config.*` | Configuration file                                              |
+| `--output <path>`, `-o`    | `src/env.ts`           | File to write                                                   |
+| `--format <name>`, `-f`    | `ts`                   | ts, zod, t3 or declaration. Repeatable                          |
+| `--generator <name>`, `-g` |                        | Alias of --format                                               |
+| `--mode <mode>`, `-m`      |                        | augment writes env.d.ts instead                                 |
+| `--no-format`              |                        | Do not format the output with Prettier                          |
+| `--stdout`                 |                        | Print the code instead of writing it                            |
+| `--dry-run`                |                        | List the files without writing them                             |
+| `--watch`, `-w`            |                        | Generate again on every change                                  |
+| `--silent`, `-s`           |                        | Do not print progress messages                                  |
+| `--check`                  |                        | Exit with 1 if a file is missing or outdated, without writing   |
+| `--json[=pretty]`          |                        | With --check, print the report as JSON                          |
+| `--output-file <path>`     |                        | With --check, also write the JSON report to a file              |
+| `--reporter <name>`        | `text`                 | With --check, text, or github for annotations in GitHub Actions |
+| `--debug`                  |                        | Show the stack trace of an error                                |
+| `--help`, `-h`             |                        | Show this help                                                  |
+| `--version`, `-v`          |                        | Print the version                                               |
+
+### `check`
+
+Validate one environment against the contract.
+
+```bash
+env-typegen check [options]
+
+# Example
+env-typegen check --env .env --env .env.local
+```
+
+| Option                    | Default                | Description                                                           |
+| ------------------------- | ---------------------- | --------------------------------------------------------------------- |
+| `--env <path>`            | `.env`                 | Env file to validate. Repeat it to combine several: the last one wins |
+| `--process-env`           |                        | Validate the variables of the process instead of a file               |
+| `--contract <path>`       | `env.contract.*`       | Contract file                                                         |
+| `--input <path>`, `-i`    | `.env.example`         | Env file to deduce the contract from                                  |
+| `--plugin <path>`         |                        | Plugin module. Repeatable                                             |
+| `--config <path>`, `-c`   | `env-typegen.config.*` | Configuration file                                                    |
+| `--cloud-provider <name>` |                        | Validate a cloud snapshot: vercel, cloudflare or aws                  |
+| `--cloud-file <path>`     | `<provider>.env.json`  | JSON file with the cloud snapshot                                     |
+| `--max-warnings <n>`      | `no limit`             | Exit with 1 when there are more than n warnings                       |
+| `--json[=pretty]`         |                        | Print the report as JSON                                              |
+| `--output-file <path>`    |                        | Also write the JSON report to a file                                  |
+| `--reporter <name>`       | `text`                 | text, or github for annotations in GitHub Actions                     |
+| `--debug-values`          |                        | Include the values that are not secret. Unsafe for CI logs            |
+| `--debug`                 |                        | Show the stack trace of an error                                      |
+| `--help`, `-h`            |                        | Show this help                                                        |
+
+### `diff`
+
+Compare several environments with the contract.
+
+```bash
+env-typegen diff [options]
+
+# Example
+env-typegen diff --targets .env.staging,.env.production
+```
+
+| Option                    | Default                | Description                                                |
+| ------------------------- | ---------------------- | ---------------------------------------------------------- |
+| `--targets <list>`        | `.env,.env.production` | Env files to compare, separated by commas                  |
+| `--contract <path>`       | `env.contract.*`       | Contract file                                              |
+| `--input <path>`, `-i`    | `.env.example`         | Env file to deduce the contract from                       |
+| `--plugin <path>`         |                        | Plugin module. Repeatable                                  |
+| `--config <path>`, `-c`   | `env-typegen.config.*` | Configuration file                                         |
+| `--cloud-provider <name>` |                        | Validate a cloud snapshot: vercel, cloudflare or aws       |
+| `--cloud-file <path>`     | `<provider>.env.json`  | JSON file with the cloud snapshot                          |
+| `--max-warnings <n>`      | `no limit`             | Exit with 1 when there are more than n warnings            |
+| `--json[=pretty]`         |                        | Print the report as JSON                                   |
+| `--output-file <path>`    |                        | Also write the JSON report to a file                       |
+| `--reporter <name>`       | `text`                 | text, or github for annotations in GitHub Actions          |
+| `--debug-values`          |                        | Include the values that are not secret. Unsafe for CI logs |
+| `--debug`                 |                        | Show the stack trace of an error                           |
+| `--help`, `-h`            |                        | Show this help                                             |
+
+{/* cli-reference:end */}
+
+## Stability
+
+From version 1.0, these only change in a major version: commands, options, exit codes, the JSON schema,
+the names that the generated files export, and the [API](/docs/api). The text for people can change in any
+version, so do not parse it. An incompatible change of the JSON increases `schemaVersion`.

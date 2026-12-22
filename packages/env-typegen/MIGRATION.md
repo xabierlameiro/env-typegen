@@ -85,6 +85,16 @@ A plugin with `transformContract` receives and returns the new format.
 | `--no-strict` | Delete it. It is now the default                             |
 | `--example`   | `--input`                                                    |
 
+### Exit codes and output
+
+- An error of usage, configuration, contract or a missing file exits with `2`. It used to be `1`, which now
+  only means that the variables or the generated files have problems. If your pipeline checks `== 1`, look at
+  both. `!= 0` still works.
+- Progress messages go to stderr, also those of `runGenerate`. Stdout only has the result.
+- `--check` cannot be combined with `--watch`, `--stdout` or `--dry-run`, nor `--watch` with the last two.
+- Node.js 22.18 or later is needed, or 24 or later.
+- An unknown option in the configuration, or one with a wrong type, is an error. It used to be ignored.
+
 ### Configuration
 
 env-typegen stops with an error that names these keys if your configuration still sets them.

@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
+import { type Annotation, emitReport, type OutputOptions } from "./output.js";
 import type { PlannedOutput } from "./pipeline.js";
-import { error, log, success } from "./utils/logger.js";
 
 /** A property at the start of a line: `KEY:`, `readonly KEY?:`, `"my-key":` or `["key"]:`. */
 const PROPERTY_RE = /^(\s+)(?:readonly )?(?:(\w+)|\[?"([^"]+)"\]?)\??:/;
@@ -40,18 +40,39 @@ function readProperties(content: string): Map<string, string> {
   return properties;
 }
 
-/** Names the variables that differ. Never includes values, only names. */
-function describeDifference(expected: string, actual: string): string[] {
+type Difference = { added: string[]; removed: string[]; changed: string[] };
+
+/** One generated file. Only has names of variables, never values. */
+export type SyncedFile = Difference & {
+  path: string;
+  status: "ok" | "missing" | "outdated";
+};
+
+/** What `generate --check --json` prints. */
+export type SyncReport = {
+  schemaVersion: 1;
+  status: "ok" | "fail";
+  files: SyncedFile[];
+  /** Command that updates the files. Only when `status` is `fail`. */
+  fix?: string;
+};
+
+const NO_DIFFERENCE: Difference = { added: [], removed: [], changed: [] };
+
+function findDifference(expected: string, actual: string): Difference {
   const wanted = readProperties(expected);
   const found = readProperties(actual);
-  const names = {
+  return {
     added: [...wanted.keys()].filter((name) => !found.has(name)),
     removed: [...found.keys()].filter((name) => !wanted.has(name)),
     changed: [...wanted.keys()].filter(
       (name) => found.has(name) && found.get(name) !== wanted.get(name),
     ),
   };
-  const lines = Object.entries(names)
+}
+
+function describeDifference({ added, removed, changed }: Difference): string[] {
+  const lines = Object.entries({ added, removed, changed })
     .filter(([, list]) => list.length > 0)
     .map(([label, list]) => `${label}: ${list.join(", ")}`);
   return lines.length > 0
@@ -72,37 +93,70 @@ function normalizeLineEndings(content: string): string {
   return content.replaceAll("\r\n", "\n");
 }
 
+async function compareOutput(output: PlannedOutput, cwd: string): Promise<SyncedFile> {
+  const displayPath = path.relative(cwd, output.path).replaceAll("\\", "/");
+  const onDisk = await readIfExists(output.path);
+  if (onDisk === undefined) return { path: displayPath, status: "missing", ...NO_DIFFERENCE };
+  const expected = normalizeLineEndings(output.content);
+  const actual = normalizeLineEndings(onDisk);
+  if (expected === actual) return { path: displayPath, status: "ok", ...NO_DIFFERENCE };
+  return { path: displayPath, status: "outdated", ...findDifference(expected, actual) };
+}
+
+const MESSAGES: Record<SyncedFile["status"], string> = {
+  ok: "is up to date.",
+  missing: "does not exist yet.",
+  outdated: "is out of sync.",
+};
+
+function formatText({ files, fix }: SyncReport): string {
+  const lines = files.flatMap((file) => [
+    `${file.status === "ok" ? "✔" : "✖"} ${file.path} ${MESSAGES[file.status]}`,
+    ...(file.status === "outdated" ? describeDifference(file).map((line) => `    ${line}`) : []),
+  ]);
+  if (fix !== undefined) lines.push("", `  Fix: ${fix}`);
+  return `${lines.join("\n")}\n`;
+}
+
+function toAnnotations({ files }: SyncReport): Annotation[] {
+  return files
+    .filter(({ status }) => status !== "ok")
+    .map((file) => ({
+      severity: "error",
+      title: "Generated file out of date",
+      message: [
+        `${file.path} ${MESSAGES[file.status]}`,
+        ...(file.status === "outdated" ? describeDifference(file) : []),
+      ].join("\n"),
+      file: file.path,
+    }));
+}
+
 /**
  * Compares the outputs with the files on disk, which are only read. Reports every file and
  * returns whether all of them are up to date.
  */
 export async function checkOutputs(
   outputs: readonly PlannedOutput[],
-  context: { cwd: string; regenerateCommand: string },
+  context: { cwd: string; regenerateCommand: string; output: OutputOptions },
 ): Promise<boolean> {
-  let isInSync = true;
-  for (const output of outputs) {
-    const displayPath = path.relative(context.cwd, output.path);
-    const onDisk = await readIfExists(output.path);
-    if (onDisk === undefined) {
-      isInSync = false;
-      error(`${displayPath} does not exist yet.`);
-      continue;
-    }
-    const expected = normalizeLineEndings(output.content);
-    const actual = normalizeLineEndings(onDisk);
-    if (expected === actual) {
-      success(`${displayPath} is up to date.`);
-      continue;
-    }
-    isInSync = false;
-    error(`${displayPath} is out of sync.`);
-    for (const line of describeDifference(expected, actual)) log(`    ${line}`);
-  }
-
-  if (!isInSync) {
-    log("");
-    log(`  Fix: ${context.regenerateCommand}`);
-  }
+  const { cwd, regenerateCommand, output } = context;
+  const files = await Promise.all(outputs.map((item) => compareOutput(item, cwd)));
+  const isInSync = files.every(({ status }) => status === "ok");
+  const report: SyncReport = {
+    schemaVersion: 1,
+    status: isInSync ? "ok" : "fail",
+    files,
+    ...(!isInSync && { fix: regenerateCommand }),
+  };
+  await emitReport(
+    report,
+    {
+      text: () => formatText(report),
+      summary: () => (isInSync ? "Status: OK" : `Status: FAIL. Fix: ${regenerateCommand}`),
+      annotations: () => toAnnotations(report),
+    },
+    output,
+  );
   return isInSync;
 }

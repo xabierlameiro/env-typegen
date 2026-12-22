@@ -54,7 +54,6 @@ describe("configuration keys", () => {
 
   afterEach(async () => {
     process.chdir(originalCwd);
-    process.exitCode = undefined;
     vi.restoreAllMocks();
     await rm(dir, { recursive: true, force: true });
   });
@@ -71,15 +70,14 @@ describe("configuration keys", () => {
     for (const method of ["log", "warn", "error"] as const) {
       vi.spyOn(console, method).mockImplementation(record);
     }
-    process.exitCode = undefined;
     const configPath = path.join(dir, name);
     await writeFile(configPath, `export default ${config};\n`);
-    await runCli([command ?? "", "--config", configPath, ...args], dir);
+    const code = await runCli([command ?? "", "--config", configPath, ...args], dir);
     if (command === "generate") {
       const read = async (file: string) => readFile(path.join(dir, file), "utf8").catch(() => "-");
       seen.push(await read("src/env.ts"), await read("custom.ts"));
     }
-    return [String(process.exitCode), ...seen].join("\n");
+    return [String(code), ...seen].join("\n");
   }
 
   it("should have a probe for every key", () => {

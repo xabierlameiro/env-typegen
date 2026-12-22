@@ -6,6 +6,8 @@ export type EnvFile = {
   values: Record<string, string>;
   /** Variables that the file itself marks with `@secret`. */
   secrets: ReadonlySet<string>;
+  /** Line of each variable. */
+  lines: ReadonlyMap<string, number>;
 };
 
 /** Reads an env file. Throws when it does not exist. */
@@ -16,5 +18,6 @@ export async function loadEnvSource(filePath: string): Promise<EnvFile> {
   return {
     values: Object.fromEntries(parsed.vars.map(({ key, rawValue }) => [key, rawValue])),
     secrets: new Set(secrets.map(({ key }) => key)),
+    lines: new Map(parsed.vars.map(({ key, lineNumber }) => [key, lineNumber])),
   };
 }

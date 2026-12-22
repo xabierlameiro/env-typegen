@@ -92,9 +92,21 @@ function isTextRecord(value: unknown): value is Record<string, string> {
   return Object.values(value).every((item) => typeof item === "string");
 }
 
+function hasFields(value: unknown, type: "string" | "number", names: readonly string[]): boolean {
+  return isRecord(value) && names.every((name) => typeof value[name] === type);
+}
+
 function isReport(value: unknown): value is ValidationReport {
-  if (!isRecord(value) || !isRecord(value.summary) || !Array.isArray(value.issues)) return false;
-  return value.status === "ok" || value.status === "fail";
+  if (!isRecord(value) || !Array.isArray(value.issues)) return false;
+  return (
+    value.schemaVersion === 1 &&
+    (value.status === "ok" || value.status === "fail") &&
+    hasFields(value.summary, "number", ["errors", "warnings", "total"]) &&
+    hasFields(value.meta, "string", ["env", "timestamp"]) &&
+    value.issues.every((issue) =>
+      hasFields(issue, "string", ["code", "type", "severity", "key", "environment", "message"]),
+    )
+  );
 }
 
 export function applyContractPlugins(

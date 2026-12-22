@@ -7,15 +7,15 @@ describe("logger", () => {
   });
 
   describe("log", () => {
-    it("should call console.log with the exact message", () => {
-      const spy = vi.spyOn(console, "log").mockImplementation(() => {});
+    it("should call console.error with the exact message", () => {
+      const spy = vi.spyOn(console, "error").mockImplementation(() => {});
       log("hello world");
       expect(spy).toHaveBeenCalledOnce();
       expect(spy).toHaveBeenCalledWith("hello world");
     });
 
     it("should pass the message through unchanged", () => {
-      const spy = vi.spyOn(console, "log").mockImplementation(() => {});
+      const spy = vi.spyOn(console, "error").mockImplementation(() => {});
       log("plain message");
       const calledWith = spy.mock.calls[0]?.[0] as string;
       expect(calledWith).toBe("plain message");
@@ -57,8 +57,8 @@ describe("logger", () => {
   });
 
   describe("success", () => {
-    it("should call console.log with a colored message containing the original text", () => {
-      const spy = vi.spyOn(console, "log").mockImplementation(() => {});
+    it("should call console.error with a colored message containing the original text", () => {
+      const spy = vi.spyOn(console, "error").mockImplementation(() => {});
       success("build finished");
       expect(spy).toHaveBeenCalledOnce();
       const calledWith = spy.mock.calls[0]?.[0] as string;
@@ -66,7 +66,7 @@ describe("logger", () => {
     });
 
     it("should include the success symbol ✔ in the output", () => {
-      const spy = vi.spyOn(console, "log").mockImplementation(() => {});
+      const spy = vi.spyOn(console, "error").mockImplementation(() => {});
       success("all tests passed");
       const calledWith = spy.mock.calls[0]?.[0] as string;
       expect(calledWith).toContain("✔");

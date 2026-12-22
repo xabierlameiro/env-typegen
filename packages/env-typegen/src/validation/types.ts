@@ -27,6 +27,10 @@ export type ValidationIssue = {
   message: string;
   expected?: Expected;
   receivedType?: string;
+  /** Env file that sets the variable, relative to the current directory. */
+  file?: string;
+  /** Line of the variable in `file`, starting at 1. Not set when it is missing. */
+  line?: number;
   value: string | null;
 };
 

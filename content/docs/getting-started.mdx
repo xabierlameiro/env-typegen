@@ -72,7 +72,8 @@ env-typegen check --env .env --contract env.contract.mjs
 env-typegen diff --targets .env,.env.production --contract env.contract.mjs
 ```
 
-Both return exit code `1` when they find an error, so they can block a merge.
+Both return exit code `1` when they find an error, so they can block a merge. `2` means that the
+command could not run.
 
 ## 6) Export JSON output for CI pipelines
 

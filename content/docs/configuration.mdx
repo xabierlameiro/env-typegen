@@ -37,7 +37,8 @@ Node.js 22.18 or later, which removes the types on its own. Use only types in th
 | `diffTargets`    | `diff`     | Files to compare. Defaults to `.env` and `.env.production`                                              |
 | `plugins`        | all        | [Plugins](#plugin-contract): paths or objects                                                           |
 
-An option that a previous version had and this one does not is an error. The
+Every option is optional. An unknown one or a value of the wrong type is an error, also when a previous
+version had it. The
 [migration guide](https://github.com/xabierlameiro/env-typegen/blob/main/packages/env-typegen/MIGRATION.md)
 says what to do with each.
 
@@ -94,65 +95,9 @@ export default defineConfig({
 });
 ```
 
-## Generate command flags
+## Command line
 
-CLI flags override config file values when both are provided.
-
-`--format` is the preferred generator flag. `--generator` is kept as a
-backward-compatible alias for existing scripts.
-
-| Flag          | Alias | Description                                      |
-| ------------- | ----- | ------------------------------------------------ |
-| `--contract`  |       | Contract file                                    |
-| `--input`     | `-i`  | Env file to deduce the contract from. Repeatable |
-| `--output`    | `-o`  | Output file path                                 |
-| `--format`    | `-f`  | Generator(s): `ts`, `zod`, `t3`, `declaration`   |
-| `--generator` | `-g`  | Alias for `--format`                             |
-| `--stdout`    |       | Write output to stdout instead of a file         |
-| `--dry-run`   |       | Preview output without writing files             |
-| `--no-format` |       | Skip Prettier formatting of output               |
-| `--mode`      | `-m`  | `augment` writes `env.d.ts` instead              |
-| `--check`     |       | Exit `1` if an output is missing or outdated     |
-| `--silent`    | `-s`  | Suppress success logs                            |
-| `--watch`     | `-w`  | Re-generate on file changes                      |
-| `--plugin`    |       | Plugin module path. Repeatable                   |
-| `--config`    | `-c`  | Path to config file                              |
-| `--version`   | `-v`  | Print version                                    |
-| `--help`      | `-h`  | Show help                                        |
-
-### `--check`
-
-Compares the files that the same command would write with the ones on disk, without writing
-anything. Pass it the same options that you generate with:
-
-```bash
-env-typegen -f ts -f zod -o src/env.ts --check
-env-typegen --mode augment --check
-```
-
-It lists every file that is missing or different and the names of the variables that changed.
-CRLF line endings are accepted.
-
-## Validation command flags (`check`, `diff`)
-
-| Flag                      | Commands | Description                                                           |
-| ------------------------- | -------- | --------------------------------------------------------------------- |
-| `--env <path>`            | `check`  | Env file to validate. Repeat it to combine several: the last one wins |
-| `--process-env`           | `check`  | Validate the variables of the process                                 |
-| `--targets <list>`        | `diff`   | Comma-separated env targets for drift analysis                        |
-| `--contract <path>`       | all      | Contract file                                                         |
-| `--input <path>`          | all      | Env file to deduce the contract from                                  |
-| `--max-warnings <n>`      | all      | Fail when there are more than `n` warnings                            |
-| `--json`                  | all      | Emit compact machine-readable JSON report                             |
-| `--json=compact`          | all      | Explicit alias of `--json` (compact machine-readable JSON)            |
-| `--json=pretty`           | all      | Emit pretty JSON report                                               |
-| `--output-file <path>`    | all      | Persist JSON report to file                                           |
-| `--debug-values`          | all      | Include the values that are not secret in issues (unsafe for CI logs) |
-| `--cloud-provider <name>` | all      | Add cloud snapshot source: `vercel`, `cloudflare`, `aws`              |
-| `--cloud-file <path>`     | all      | Cloud snapshot JSON file path                                         |
-| `--plugin <path>`         | all      | Plugin module path (repeatable). Module must export a `name` string.  |
-| `--config <path>`         | all      | Config file path                                                      |
-| `--help`                  | all      | Show command help                                                     |
+Every flag is in the [CLI reference](/docs/cli). Flags win over the configuration.
 
 ## Plugin contract
 

@@ -4,13 +4,20 @@ import path from "node:path";
 import type { InferenceRule } from "./inferrer/rules.js";
 import type { PluginReference } from "./plugins.js";
 import { assertNoRemovedConfigKeys } from "./removed.js";
+import { suggest } from "./utils/suggest.js";
 import { importModule } from "./utils/import-module.js";
 
 export type { InferenceRule } from "./inferrer/rules.js";
 export type { PluginReference } from "./plugins.js";
 
+const GENERATOR_NAMES = ["typescript", "zod", "t3", "declaration"] as const;
+const RULE_TYPES = [
+  ...(["string", "number", "boolean", "url"] as const),
+  ...(["email", "semver", "json", "unknown"] as const),
+];
+
 /** Generator identifiers supported by env-typegen. */
-export type GeneratorName = "typescript" | "zod" | "t3" | "declaration";
+export type GeneratorName = (typeof GENERATOR_NAMES)[number];
 
 /** Configuration shape accepted by env-typegen's CLI and programmatic API. */
 export type EnvTypegenConfig = {
@@ -57,10 +64,96 @@ export function defineConfig(config: EnvTypegenConfig): EnvTypegenConfig {
   return config;
 }
 
-async function importConfigFile(filePath: string): Promise<EnvTypegenConfig | undefined> {
+type Check = (value: unknown, label: string) => string[];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function expected(isValid: boolean, label: string, text: string): string[] {
+  return isValid ? [] : [`${label}: expected ${text}`];
+}
+
+const isPath: Check = (value, label) =>
+  expected(typeof value === "string" && value !== "", label, "a path");
+
+const isGenerator: Check = (value, label) =>
+  expected(
+    (GENERATOR_NAMES as readonly unknown[]).includes(value),
+    label,
+    `one of ${GENERATOR_NAMES.join(", ")}`,
+  );
+
+const isPlugin: Check = (value, label) =>
+  expected(
+    typeof value === "string" || (isRecord(value) && typeof value.name === "string"),
+    label,
+    "a path or an object with a name",
+  );
+
+const isInferenceRule: Check = (value, label) => {
+  if (!isRecord(value)) return [`${label}: expected an object`];
+  return [
+    ...expected(typeof value.id === "string", `${label}.id`, "a text"),
+    ...expected(typeof value.priority === "number", `${label}.priority`, "a number"),
+    ...expected(typeof value.match === "function", `${label}.match`, "a function"),
+    ...expected(
+      (RULE_TYPES as unknown[]).includes(value.type),
+      `${label}.type`,
+      `one of ${RULE_TYPES.join(", ")}`,
+    ),
+  ];
+};
+
+function listOf(check: Check): Check {
+  return (value, label) =>
+    Array.isArray(value)
+      ? value.flatMap((item, index) => check(item, `${label}[${index}]`))
+      : [`${label}: expected a list`];
+}
+
+/** For the lists that leave nothing to do when they are empty. */
+function filledListOf(check: Check): Check {
+  return (value, label) =>
+    Array.isArray(value) && value.length === 0
+      ? [`${label}: expected at least one`]
+      : listOf(check)(value, label);
+}
+
+/** How to check each key. The type makes it impossible to forget one. */
+const CONFIG_CHECKS: Readonly<Record<keyof EnvTypegenConfig, Check>> = {
+  input: (value, label) =>
+    Array.isArray(value) ? filledListOf(isPath)(value, label) : isPath(value, label),
+  output: isPath,
+  generators: filledListOf(isGenerator),
+  format: (value, label) => expected(typeof value === "boolean", label, "true or false"),
+  inferenceRules: listOf(isInferenceRule),
+  schemaFile: isPath,
+  diffTargets: listOf(isPath),
+  plugins: listOf(isPlugin),
+};
+
+function assertValidConfig(config: unknown, filePath: string): asserts config is EnvTypegenConfig {
+  if (!isRecord(config)) {
+    throw new Error(`${filePath} has to export the configuration object by default.`);
+  }
+  assertNoRemovedConfigKeys(config, filePath);
+  const names = Object.keys(CONFIG_CHECKS);
+  const errors = Object.entries(config).flatMap(([key, value]) => {
+    if (!Object.hasOwn(CONFIG_CHECKS, key))
+      return [`${key}: unknown option.${suggest(key, names)}`];
+    return value === undefined ? [] : CONFIG_CHECKS[key as keyof EnvTypegenConfig](value, key);
+  });
+  if (errors.length === 0) return;
+  throw new Error(
+    [`Invalid configuration in ${filePath}:`, ...errors.map((item) => `  - ${item}`)].join("\n"),
+  );
+}
+
+async function importConfigFile(filePath: string): Promise<EnvTypegenConfig> {
   const module = await importModule(filePath);
-  assertNoRemovedConfigKeys(module.default, filePath);
-  return module.default as EnvTypegenConfig | undefined;
+  assertValidConfig(module.default, filePath);
+  return module.default;
 }
 
 function findConfigFile(cwd: string): string | undefined {
@@ -107,6 +200,5 @@ export async function loadCommandConfig(
   if (filePath === undefined) return undefined;
   if (!existsSync(filePath)) throw new Error(`Config file not found: ${filePath}`);
   const config = await importConfigFile(filePath);
-  if (config === undefined) return undefined;
   return { filePath, config: resolveConfigPaths(config, path.dirname(filePath)) };
 }

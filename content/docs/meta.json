@@ -5,6 +5,7 @@
     "getting-started",
     "validation",
     "generators",
+    "cli",
     "configuration",
     "api"
   ]

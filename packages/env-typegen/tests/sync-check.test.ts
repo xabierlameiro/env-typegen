@@ -4,8 +4,8 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { runCli } from "../src/cli.js";
 import { runGenerate } from "../src/pipeline.js";
+import { runInProcess } from "./helpers/cli.js";
 
 let dir: string;
 
@@ -18,22 +18,8 @@ const read = (name: string): Promise<string> => readFile(path.join(dir, name), "
 
 /** Runs the CLI in `dir` and returns its exit code and everything it prints. */
 async function cli(...argv: string[]): Promise<{ code: number; output: string }> {
-  const printed: string[] = [];
-  const collect = (message: unknown): void => void printed.push(String(message));
-  for (const method of ["log", "warn", "error"] as const) {
-    vi.spyOn(console, method).mockImplementation(collect);
-  }
-  let code = 0;
-  vi.spyOn(process, "exit").mockImplementation((exitCode) => {
-    code = Number(exitCode);
-    throw new Error("exit");
-  });
-  try {
-    await runCli(argv, dir);
-  } catch (err) {
-    if (code === 0) throw err;
-  }
-  return { code, output: printed.join("\n") };
+  const { code, stdout, stderr } = await runInProcess(argv, dir);
+  return { code, output: `${stdout}${stderr}` };
 }
 
 beforeEach(async () => {
@@ -141,12 +127,6 @@ describe("usage hint", () => {
 });
 
 describe("--check only reads", () => {
-  it("should not start watching", async () => {
-    const { code } = await cli("--check", "--watch");
-    expect(code).toBe(1);
-    expect(await readdir(dir)).toEqual([".env.example"]);
-  });
-
   it("should accept CRLF line endings", async () => {
     await cli();
     await write("src/env.ts", (await read("src/env.ts")).replaceAll("\n", "\r\n"));

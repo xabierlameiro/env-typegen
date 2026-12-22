@@ -2,6 +2,7 @@ import path from "node:path";
 
 import type { GeneratorName, InferenceRule } from "./config.js";
 import { type ContractSource, locateContract, readContractSource } from "./contract.js";
+import { ProblemError } from "./errors.js";
 import { generateDeclaration } from "./generators/declaration-generator.js";
 import { generateT3Env } from "./generators/t3-generator.js";
 import { generateTypeScriptTypes } from "./generators/typescript-generator.js";
@@ -128,7 +129,7 @@ function assertCompatibleInputs(contracts: readonly LocatedContract[]): void {
         (!isSameProcessEnvType(other.model, model) ||
           other.model.isOptionalInProcessEnv !== model.isOptionalInProcessEnv)
       ) {
-        throw new Error(
+        throw new ProblemError(
           `${model.key} is declared differently in ${other.filePath} and ${source.path}. ` +
             "Give it the same type and the same @required or @optional in both files.",
         );
@@ -152,13 +153,10 @@ function assertDistinctPaths(outputs: readonly PlannedOutput[]): void {
 function reportOrigin(
   source: ContractSource,
   { vars }: EnvContract,
-  { cwd = process.cwd(), stdout }: RunGenerateOptions,
+  { cwd = process.cwd() }: RunGenerateOptions,
 ): void {
   const count = `${vars.length} variable${vars.length === 1 ? "" : "s"}`;
-  const message = `Found ${path.relative(cwd, source.path)} (${count})`;
-  // With --stdout, stdout is only the code.
-  if (stdout === true) console.error(message);
-  else success(message);
+  success(`Found ${path.relative(cwd, source.path)} (${count})`);
 }
 
 /**
@@ -218,10 +216,13 @@ export async function emitOutputs(
       console.log(content);
       continue;
     }
-    if (!dryRun) await writeOutput(outputPath, content);
-    if (!silent) {
-      success(dryRun ? `Dry run: would write ${outputPath}` : `Generated ${outputPath}`);
+    if (dryRun) {
+      // The list is the result of the command, so it goes to stdout even with --silent.
+      console.log(`Dry run: would write ${outputPath}`);
+      continue;
     }
+    await writeOutput(outputPath, content);
+    if (!silent) success(`Generated ${outputPath}`);
   }
 }
 

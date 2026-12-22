@@ -1,13 +1,21 @@
-// CLI entry point — shebang (#!/usr/bin/env node) is injected by tsup banner config.
-import { realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { inspect, parseArgs } from "node:util";
+import { inspect } from "node:util";
 
+import {
+  assertCompatibleOptions,
+  type CommandName,
+  COMMANDS,
+  formatHelp,
+  GENERATE_OPTIONS,
+  parseOptions,
+  readJsonMode,
+} from "./commands.js";
 import { CONFIG_FILE_NAMES, loadCommandConfig, type GeneratorName } from "./config.js";
 import { locateContract } from "./contract.js";
+import { EXIT, ProblemError } from "./errors.js";
 import { generationHint } from "./generation-hint.js";
+import { readOutputOptions, toJson, toWorkflowCommand } from "./output.js";
 import {
   emitOutputs,
   type PlannedOutput,
@@ -17,6 +25,7 @@ import {
 import { assertCommandNotRemoved } from "./removed.js";
 import { checkOutputs } from "./sync-check.js";
 import { error, log } from "./utils/logger.js";
+import { suggest } from "./utils/suggest.js";
 import { runValidationCommand } from "./validation-command.js";
 import { startWatch } from "./watch.js";
 
@@ -27,37 +36,6 @@ export type { RunGenerateOptions } from "./pipeline.js";
 const _require = createRequire(import.meta.url);
 const VERSION = (_require("../package.json") as { version: string }).version;
 
-const HELP_TEXT = [
-  "env-typegen — Stop using process.env wrong.",
-  "",
-  "Usage:",
-  "  env-typegen                     Auto-detect .env.example, write src/env.ts",
-  "  env-typegen generate [options]  Generate types from env files",
-  "  env-typegen <subcommand> [options]",
-  "",
-  "Subcommands:",
-  "  generate      Generate types from env files (default)",
-  "  check         Validate one environment against the contract",
-  "  diff          Compare multiple environments for drift",
-  "",
-  "Options:",
-  "      --contract <path>   Contract file (default: auto-detect env.contract.*)",
-  "  -i, --input <path>      Env file to deduce the contract from (default: .env.example)",
-  "  -o, --output <path>     Output file (default: src/env.ts)",
-  "  -f, --format <name>     Output format: ts|zod|t3|declaration (default: ts)",
-  "  -g, --generator <name>  Alias for --format (backward compatible)",
-  "      --no-format         Skip Prettier formatting",
-  "  -m, --mode augment      Write env.d.ts augmentation instead (no migration needed)",
-  "      --check             Exit 1 if an output is missing or out of sync, without writing",
-  "      --plugin <path>     Plugin module path (repeatable)",
-  "  -c, --config <path>     Config file path",
-  "  -w, --watch             Watch for changes and regenerate",
-  "  -v, --version           Print version",
-  "  -h, --help              Show this help",
-].join("\n");
-
-const VALIDATION_SUBCOMMANDS = new Set(["check", "diff"]);
-
 const FORMAT_TO_GENERATOR: Readonly<Record<string, GeneratorName>> = {
   ts: "typescript",
   typescript: "typescript",
@@ -66,26 +44,8 @@ const FORMAT_TO_GENERATOR: Readonly<Record<string, GeneratorName>> = {
   declaration: "declaration",
 };
 
-const GENERATE_OPTIONS = {
-  input: { type: "string", short: "i", multiple: true },
-  contract: { type: "string" },
-  plugin: { type: "string", multiple: true },
-  output: { type: "string", short: "o" },
-  generator: { type: "string", short: "g", multiple: true },
-  format: { type: "string", short: "f", multiple: true },
-  "no-format": { type: "boolean" },
-  stdout: { type: "boolean" },
-  "dry-run": { type: "boolean" },
-  silent: { type: "boolean", short: "s" },
-  watch: { type: "boolean", short: "w" },
-  config: { type: "string", short: "c" },
-  check: { type: "boolean" },
-  mode: { type: "string", short: "m" },
-  version: { type: "boolean", short: "v" },
-  help: { type: "boolean", short: "h" },
-} as const;
-
-type GenerateValues = ReturnType<typeof parseArgs<{ options: typeof GENERATE_OPTIONS }>>["values"];
+type Parsed = ReturnType<typeof parseOptions<typeof GENERATE_OPTIONS>>;
+type GenerateValues = Parsed["values"];
 
 /** Default output path for the zero-arg generate case. */
 const DEFAULT_OUTPUT = "src/env.ts";
@@ -113,62 +73,29 @@ function resolveGenerators(
 
   const invalid = requested.filter((item) => normalizeGenerator(item) === undefined);
   if (invalid.length > 0) {
-    error(`Unknown format(s): ${invalid.join(", ")}. Valid: ts, zod, t3, declaration`);
-    process.exit(1);
+    throw new Error(`Unknown format(s): ${invalid.join(", ")}. Valid: ts, zod, t3, declaration`);
   }
 
   return [...new Set(normalizedGenerators)];
 }
 
-function getErrorMessage(errorValue: unknown): string {
-  if (errorValue instanceof Error) {
-    return errorValue.message;
-  }
+/** Options that only make sense with `--check`. */
+const CHECK_ONLY = ["json", "output-file", "reporter"] as const;
 
-  return inspect(errorValue, { depth: 2 });
-}
-
-/** The command that was run, without `--check`, ready to paste in a shell. */
-function toRegenerateCommand(argv: readonly string[]): string {
-  const args = argv
-    .filter((arg) => arg !== "--check")
-    .map((arg) =>
-      /^[\w@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", String.raw`'\''`)}'`,
-    );
-  return ["npx @xlameiro/env-typegen", ...args].join(" ");
-}
-
-/** Drives the final generate/check/watch dispatch and the usage hint. */
-async function dispatchGenerate(
-  params: { values: GenerateValues; cwd: string },
-  options: RunGenerateOptions,
-  argv: readonly string[],
-): Promise<void> {
-  const { values, cwd } = params;
-  const isCheck = values.check === true;
-
-  // --check never writes, so it wins over --watch.
-  if (values.watch === true && !isCheck) {
-    const names = values.config === undefined ? CONFIG_FILE_NAMES : [values.config];
-    startWatch({
-      runOptions: options,
-      configPaths: names.map((name) => path.resolve(cwd, name)),
-      reload: () => resolveOptions(values, cwd),
-    });
-    return;
-  }
-
-  const outputs = await planOutputs(isCheck ? { ...options, dryRun: false } : options);
-  if (isCheck) {
-    const regenerateCommand = toRegenerateCommand(argv);
-    if (!(await checkOutputs(outputs, { cwd, regenerateCommand }))) process.exit(1);
-    return;
-  }
-
-  await emitOutputs(outputs, options);
-  if (!options.dryRun && !options.stdout && !options.silent) {
-    for (const output of outputs) printGenerationHint(cwd, output);
-  }
+/** The command that was run, without the options of `--check`, ready to paste in a shell. */
+function toRegenerateCommand(tokens: Parsed["tokens"]): string {
+  const excluded = new Set<string>(["check", ...CHECK_ONLY]);
+  const args = tokens.flatMap((token) => {
+    if (token.kind !== "option" || excluded.has(token.name)) return [];
+    if (token.value === undefined) return [token.rawName];
+    // `--output -x` is ambiguous.
+    if (token.value.startsWith("-")) return [`--${token.name}=${token.value}`];
+    return [token.rawName, token.value];
+  });
+  const quoted = args.map((arg) =>
+    /^[\w@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", String.raw`'\''`)}'`,
+  );
+  return ["npx @xlameiro/env-typegen", ...quoted].join(" ");
 }
 
 /** Prints how to use a file that was just generated. */
@@ -179,41 +106,22 @@ function printGenerationHint(cwd: string, output: PlannedOutput): void {
   for (const line of lines) log(`  ${line}`);
 }
 
-type ValidationSubcommand = "check" | "diff";
-
-async function runValidationSubcommand(
-  subcommand: ValidationSubcommand,
-  argv: string[],
-  cwd: string,
-): Promise<void> {
-  const exitCode = await runValidationCommand({ command: subcommand, argv, cwd });
-  if (exitCode !== 0) {
-    process.exitCode = exitCode;
+function assertGenerateValues(values: GenerateValues): void {
+  assertCompatibleOptions(COMMANDS.generate, values);
+  const orphan = CHECK_ONLY.find((name) => values[name] !== undefined);
+  if (orphan !== undefined && values.check !== true) {
+    throw new Error(`--${orphan} needs --check.`);
   }
-}
-
-function parseGenerateAlias(argv: string[]): string[] {
-  if (argv[0] === "generate") {
-    return argv.slice(1);
+  if (values.mode !== undefined && values.mode !== "augment") {
+    throw new Error(`Unknown --mode value: ${values.mode}. Valid: augment`);
   }
-  return argv;
-}
-
-async function maybeRunValidationSubcommand(argv: string[], cwd: string): Promise<boolean> {
-  const maybeSubcommand = argv[0];
-  if (maybeSubcommand === undefined || !VALIDATION_SUBCOMMANDS.has(maybeSubcommand)) {
-    return false;
-  }
-
-  await runValidationSubcommand(maybeSubcommand as ValidationSubcommand, argv.slice(1), cwd);
-  return true;
 }
 
 /** Merges the flags with the configuration. The flags win. */
 async function resolveOptions(values: GenerateValues, cwd: string): Promise<RunGenerateOptions> {
   const loadedConfig = await loadCommandConfig(values.config, cwd);
   const fileConfig = loadedConfig?.config;
-  if (loadedConfig !== undefined && values.config === undefined) {
+  if (loadedConfig !== undefined && values.config === undefined && values.silent !== true) {
     log(`Using config: ${loadedConfig.filePath}`);
   }
 
@@ -259,58 +167,89 @@ async function resolveOptions(values: GenerateValues, cwd: string): Promise<RunG
   };
 }
 
-export async function runCli(
-  argv: string[] = process.argv.slice(2),
-  cwd = process.cwd(),
-): Promise<void> {
-  // "generate" is the implicit default subcommand — accept it explicitly as an alias
-  // so `env-typegen generate -i ...` behaves the same as `env-typegen -i ...`.
-  const normalizedArgv = parseGenerateAlias(argv);
-  assertCommandNotRemoved(normalizedArgv[0]);
-  if (await maybeRunValidationSubcommand(normalizedArgv, cwd)) return;
-
-  const { values } = parseArgs({
-    args: normalizedArgv,
-    options: GENERATE_OPTIONS,
-  });
-
-  if (values.version === true) {
-    console.log(VERSION);
-    return;
+async function runGenerateCommand(argv: readonly string[], cwd: string): Promise<number> {
+  const { values, tokens } = parseOptions(GENERATE_OPTIONS, argv);
+  if (values.version === true || values.help === true) {
+    console.log(values.version === true ? VERSION : formatHelp("generate"));
+    return EXIT.ok;
   }
+  assertGenerateValues(values);
 
-  if (values.help === true) {
-    console.log(HELP_TEXT);
-    return;
-  }
-
-  // Validate --mode flag
-  if (values.mode !== undefined && values.mode !== "augment") {
-    error(`Unknown --mode value: ${values.mode}. Valid: augment`);
-    process.exit(1);
+  if (values.check === true) {
+    const output = readOutputOptions(values, readJsonMode(argv), cwd);
+    const outputs = await planOutputs(await resolveOptions(values, cwd));
+    const regenerateCommand = toRegenerateCommand(tokens);
+    const isInSync = await checkOutputs(outputs, { cwd, regenerateCommand, output });
+    return isInSync ? EXIT.ok : EXIT.problems;
   }
 
   const options = await resolveOptions(values, cwd);
-  await dispatchGenerate({ values, cwd }, options, normalizedArgv);
+  if (values.watch === true) {
+    const names = values.config === undefined ? CONFIG_FILE_NAMES : [values.config];
+    startWatch({
+      runOptions: options,
+      configPaths: names.map((name) => path.resolve(cwd, name)),
+      reload: () => resolveOptions(values, cwd),
+    });
+    return EXIT.ok;
+  }
+
+  const outputs = await planOutputs(options);
+  await emitOutputs(outputs, options);
+  if (!options.dryRun && !options.stdout && !options.silent) {
+    for (const output of outputs) printGenerationHint(cwd, output);
+  }
+  return EXIT.ok;
 }
 
-// Only auto-execute when this file is the CLI entry point, not when imported.
-// realpathSync resolves both sides so the comparison works when invoked via an
-// npm .bin/ symlink (where process.argv[1] is the symlink, not the real file).
-if (
-  process.argv[1] !== undefined &&
-  (() => {
-    try {
-      return (
-        realpathSync(path.resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))
-      );
-    } catch {
-      return false;
-    }
-  })()
-) {
-  await runCli().catch((err: unknown) => {
-    error(getErrorMessage(err));
-    process.exit(1);
-  });
+function isCommand(name: string): name is CommandName {
+  return Object.hasOwn(COMMANDS, name);
+}
+
+/** Runs a command and returns its exit code. Throws when it cannot run. */
+export async function runCli(
+  argv: readonly string[] = process.argv.slice(2),
+  cwd = process.cwd(),
+): Promise<number> {
+  const [first = ""] = argv;
+  // `generate` is the default command.
+  if (first === "" || first.startsWith("-")) return runGenerateCommand(argv, cwd);
+  assertCommandNotRemoved(first);
+  if (!isCommand(first)) {
+    const hint = suggest(first, Object.keys(COMMANDS));
+    throw new Error(`Unknown command \`${first}\`.${hint} Use --help to see every command.`);
+  }
+  const rest = argv.slice(1);
+  if (first === "generate") return runGenerateCommand(rest, cwd);
+  return runValidationCommand({ command: first, argv: rest, cwd });
+}
+
+function isGithubReporter(argv: readonly string[]): boolean {
+  return argv.some(
+    (item, index) =>
+      item === "--reporter=github" || (item === "--reporter" && argv[index + 1] === "github"),
+  );
+}
+
+/** Prints an error in the format that `argv` asks for, and returns the exit code. */
+export function reportFailure(err: unknown, argv: readonly string[]): number {
+  const message = err instanceof Error ? err.message : inspect(err, { depth: 2 });
+  error(argv.includes("--debug") ? inspect(err) : message);
+  if (argv.some((item) => item === "--json" || item.startsWith("--json="))) {
+    const mode = argv.includes("--json=pretty") ? "pretty" : "compact";
+    process.stdout.write(toJson({ schemaVersion: 1, status: "error", error: { message } }, mode));
+  } else if (isGithubReporter(argv)) {
+    const annotation = { severity: "error", title: "env-typegen", message } as const;
+    process.stdout.write(`${toWorkflowCommand(annotation, process.cwd())}\n`);
+  }
+  return err instanceof ProblemError ? EXIT.problems : EXIT.failure;
+}
+
+/** Runs a command and returns its exit code, also when it cannot run. */
+export async function main(argv: readonly string[], cwd = process.cwd()): Promise<number> {
+  try {
+    return await runCli(argv, cwd);
+  } catch (err) {
+    return reportFailure(err, argv);
+  }
 }

@@ -6,9 +6,11 @@
 import pc from "picocolors";
 const { green, red, yellow } = pc;
 
-/** Prints a plain informational message to stdout. */
+// Messages go to stderr, so that stdout is only the result of the command.
+
+/** Prints a plain informational message to stderr. */
 export function log(message: string): void {
-  console.log(message);
+  console.error(message);
 }
 
 /** Prints a yellow ⚠ warning message to stderr. */
@@ -21,7 +23,7 @@ export function error(message: string): void {
   console.error(red(`✖ ${message}`));
 }
 
-/** Prints a green ✔ success message to stdout. */
+/** Prints a green ✔ success message to stderr. */
 export function success(message: string): void {
-  console.log(green(`✔ ${message}`));
+  console.error(green(`✔ ${message}`));
 }
