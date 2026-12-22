@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CONFIG_FILE_NAMES, loadCommandConfig } from "../src/config.js";
 import { CONTRACT_FILE_NAMES, EXAMPLE_FILE_NAMES, locateContract } from "../src/contract.js";
+import { MissingFileError } from "../src/errors.js";
 import type { RunGenerateOptions } from "../src/pipeline.js";
 import { startWatch } from "../src/watch.js";
 
@@ -133,6 +134,31 @@ describe("startWatch", () => {
 
     await rm(file("env-typegen.config.mjs"));
     await waitForOutput("FIRST");
+  });
+
+  it("should notice a file that appears just after it was missing", async () => {
+    await write("first.env", "FIRST=1\n");
+    const toOptions = (name: string): RunGenerateOptions => ({
+      input: file(name),
+      output: file("env.ts"),
+      generators: ["typescript"],
+      cwd: dir,
+    });
+    let isMissing = true;
+    stop = await startWatch({
+      runOptions: toOptions("first.env"),
+      configPaths: [file("config")],
+      candidates: [],
+      cwd: dir,
+      reload: async () => {
+        if (!isMissing) return toOptions("second.env");
+        isMissing = false;
+        await write("second.env", "SECOND=1\n");
+        throw new MissingFileError("File", file("second.env"));
+      },
+    });
+    await write("config", "");
+    await waitForOutput("SECOND");
   });
 
   it("should use a contract from when it is created until it is removed", async () => {

@@ -107,8 +107,8 @@ export async function startWatch(options: WatchOptions): Promise<() => Promise<v
   let watcher = await watchFiles(files, cwd, schedule);
   let versions = await readVersions(files);
 
-  /** Returns whether there is something to generate. */
-  const update = async (): Promise<boolean> => {
+  /** Returns whether there is something to generate. Adds to `known` the file that is missing. */
+  const update = async (known: Map<string, string>): Promise<boolean> => {
     try {
       current = await reload();
       files = listFiles(listSources(current));
@@ -118,6 +118,8 @@ export async function startWatch(options: WatchOptions): Promise<() => Promise<v
       // It can be created later.
       const missing = err instanceof MissingFileError ? [err.filePath] : [];
       files = listFiles([...listSources(current), ...missing]);
+      // It counts as missing even if it appears before the new watcher is ready.
+      for (const file of missing) known.set(file, MISSING);
       return false;
     }
   };
@@ -141,7 +143,7 @@ export async function startWatch(options: WatchOptions): Promise<() => Promise<v
     if (changed.length === 0) return;
     log(`${changed.map((file) => relativePath(cwd, file)).join(", ")} changed.`);
 
-    const isReady = await update();
+    const isReady = await update(latest);
     // A new one, because the old one can be watching a directory that no longer exists.
     await watcher.close();
     watcher = await watchFiles(files, cwd, schedule);
