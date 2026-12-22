@@ -1,5 +1,50 @@
 # Changelog
 
+## [0.4.0](https://github.com/xabierlameiro/dotenv-codegen/compare/dotenv-codegen@0.3.1...dotenv-codegen@0.4.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* rename the command and the configuration to dotenv-codegen ([#165](https://github.com/xabierlameiro/dotenv-codegen/issues/165))
+* rename the package to dotenv-codegen ([#163](https://github.com/xabierlameiro/dotenv-codegen/issues/163))
+* format with the Prettier of the project instead of installing it
+* print messages to stderr and only results to stdout
+* reject unknown options in the configuration and options that contradict each other
+* require Node.js 22.18 or later, or 24 or later
+* exit with 2 when a command cannot run, and with 1 only for problems in the variables
+* remove the strict options, and treat a missing file as an error
+* use one contract in generate, check and diff
+* remove the provider, policy and template options from the configuration
+* export only the documented API
+* remove the commands verify, doctor, pull, plan, sync-preview, sync-apply and confirmation-token
+
+### Features
+
+* add a JSON schema for the reports and annotations for GitHub Actions ([04b063b](https://github.com/xabierlameiro/dotenv-codegen/commit/04b063bd55a8e09b21b262879b07459331aa708c))
+* add validateEnv, default values and TypeScript contracts ([2262747](https://github.com/xabierlameiro/dotenv-codegen/commit/22627478d05abae606a3b12874fc4959c0f760bd))
+* exit with 2 when a command cannot run, and with 1 only for problems in the variables ([04b063b](https://github.com/xabierlameiro/dotenv-codegen/commit/04b063bd55a8e09b21b262879b07459331aa708c))
+* export only the documented API ([77106c3](https://github.com/xabierlameiro/dotenv-codegen/commit/77106c3c5110da4841fddc09706cf54c3093e469))
+* format with the Prettier of the project instead of installing it ([b97f339](https://github.com/xabierlameiro/dotenv-codegen/commit/b97f339ddb20892276b59bf5cf722ae9ab4ef324))
+* install no dependencies ([b97f339](https://github.com/xabierlameiro/dotenv-codegen/commit/b97f339ddb20892276b59bf5cf722ae9ab4ef324))
+* print messages to stderr and only results to stdout ([04b063b](https://github.com/xabierlameiro/dotenv-codegen/commit/04b063bd55a8e09b21b262879b07459331aa708c))
+* reject unknown options in the configuration and options that contradict each other ([04b063b](https://github.com/xabierlameiro/dotenv-codegen/commit/04b063bd55a8e09b21b262879b07459331aa708c))
+* remove the commands verify, doctor, pull, plan, sync-preview, sync-apply and confirmation-token ([77106c3](https://github.com/xabierlameiro/dotenv-codegen/commit/77106c3c5110da4841fddc09706cf54c3093e469))
+* remove the provider, policy and template options from the configuration ([77106c3](https://github.com/xabierlameiro/dotenv-codegen/commit/77106c3c5110da4841fddc09706cf54c3093e469))
+* remove the strict options, and treat a missing file as an error ([2262747](https://github.com/xabierlameiro/dotenv-codegen/commit/22627478d05abae606a3b12874fc4959c0f760bd))
+* rename the command and the configuration to dotenv-codegen ([#165](https://github.com/xabierlameiro/dotenv-codegen/issues/165)) ([bbcd289](https://github.com/xabierlameiro/dotenv-codegen/commit/bbcd289d9df06c409e7151d2bb1265be3bcef44d))
+* rename the package to dotenv-codegen ([#163](https://github.com/xabierlameiro/dotenv-codegen/issues/163)) ([2445bd9](https://github.com/xabierlameiro/dotenv-codegen/commit/2445bd9a9630e2a0b238a81cc2d668572332e42e))
+* require Node.js 22.18 or later, or 24 or later ([04b063b](https://github.com/xabierlameiro/dotenv-codegen/commit/04b063bd55a8e09b21b262879b07459331aa708c))
+* use one contract in generate, check and diff ([2262747](https://github.com/xabierlameiro/dotenv-codegen/commit/22627478d05abae606a3b12874fc4959c0f760bd))
+* validate process.env and several env files with check ([2262747](https://github.com/xabierlameiro/dotenv-codegen/commit/22627478d05abae606a3b12874fc4959c0f760bd))
+
+
+### Bug Fixes
+
+* give CommonJS projects their own types ([b97f339](https://github.com/xabierlameiro/dotenv-codegen/commit/b97f339ddb20892276b59bf5cf722ae9ab4ef324))
+* never show secrets with --debug-values or in cloud snapshot errors ([2262747](https://github.com/xabierlameiro/dotenv-codegen/commit/22627478d05abae606a3b12874fc4959c0f760bd))
+* notice in watch mode the files that an editor replaces ([b97f339](https://github.com/xabierlameiro/dotenv-codegen/commit/b97f339ddb20892276b59bf5cf722ae9ab4ef324))
+* replace files in one step and leave the ones that do not change ([b97f339](https://github.com/xabierlameiro/dotenv-codegen/commit/b97f339ddb20892276b59bf5cf722ae9ab4ef324))
+
 ## [0.3.1](https://github.com/xabierlameiro/env-typegen/compare/@xlameiro/env-typegen@0.3.0...@xlameiro/env-typegen@0.3.1) (2026-12-22)
 
 
