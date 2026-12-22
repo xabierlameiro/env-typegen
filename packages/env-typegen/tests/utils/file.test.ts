@@ -1,5 +1,16 @@
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  symlink,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -81,6 +92,49 @@ describe("writeOutput", () => {
 
     await writeOutput(absPath, "// abs");
     expect(existsSync(absPath)).toBe(true);
+
+    await rm(tempDir, { recursive: true });
+  });
+
+  it("should not touch a file with the same content", async () => {
+    const tempDir = await mkdtemp(path.join(tmpdir(), "envtypegen-"));
+    const filePath = path.join(tempDir, "output.ts");
+    expect(await writeOutput(filePath, "a\nb\n")).toBe(true);
+    await writeFile(filePath, "a\r\nb\r\n");
+    const past = new Date(1_600_000_000_000);
+    await utimes(filePath, past, past);
+
+    expect(await writeOutput(filePath, "a\nb\n")).toBe(false);
+    expect((await stat(filePath)).mtime).toEqual(past);
+
+    await rm(tempDir, { recursive: true });
+  });
+
+  it("should keep the previous file when it fails", async () => {
+    const tempDir = await mkdtemp(path.join(tmpdir(), "envtypegen-"));
+    const filePath = path.join(tempDir, "output.ts");
+    await writeFile(filePath, "previous");
+    // Something else is where the temporary file goes.
+    await mkdir(`${filePath}.${process.pid}.tmp/x`, { recursive: true });
+
+    await expect(writeOutput(filePath, "next")).rejects.toThrow();
+    expect(await readFile(filePath, "utf8")).toBe("previous");
+
+    await rm(tempDir, { recursive: true });
+  });
+
+  it.skipIf(process.platform === "win32")("should keep links and permissions", async () => {
+    const tempDir = await mkdtemp(path.join(tmpdir(), "envtypegen-"));
+    const filePath = path.join(tempDir, "output.ts");
+    const link = path.join(tempDir, "link.ts");
+    await writeFile(filePath, "previous", { mode: 0o600 });
+    await symlink(filePath, link);
+
+    await writeOutput(link, "next");
+    expect(await readFile(filePath, "utf8")).toBe("next");
+    expect((await stat(filePath)).mode & 0o777).toBe(0o600);
+    expect((await lstat(link)).isSymbolicLink()).toBe(true);
+    expect(await readdir(tempDir)).toEqual(["link.ts", "output.ts"]);
 
     await rm(tempDir, { recursive: true });
   });

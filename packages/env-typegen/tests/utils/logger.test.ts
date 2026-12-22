@@ -1,3 +1,4 @@
+import { WriteStream } from "node:tty";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { error, log, success, warn } from "../../src/utils/logger.js";
 
@@ -71,5 +72,27 @@ describe("logger", () => {
       const calledWith = spy.mock.calls[0]?.[0] as string;
       expect(calledWith).toContain("✔");
     });
+  });
+
+  it("should only use colors in a terminal without NO_COLOR", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubEnv("NO_COLOR", undefined);
+    vi.stubEnv("FORCE_COLOR", undefined);
+    vi.stubEnv("NODE_DISABLE_COLORS", undefined);
+    vi.stubEnv("TERM", "xterm-256color");
+    const { isTTY, getColorDepth } = process.stderr;
+    process.stderr.getColorDepth = WriteStream.prototype.getColorDepth;
+    try {
+      process.stderr.isTTY = false;
+      error("x");
+      process.stderr.isTTY = true;
+      error("x");
+      vi.stubEnv("NO_COLOR", "1");
+      error("x");
+    } finally {
+      Object.assign(process.stderr, { isTTY, getColorDepth });
+      vi.unstubAllEnvs();
+    }
+    expect(spy.mock.calls.flat()).toEqual(["✖ x", "\u001B[31m✖ x\u001B[39m", "✖ x"]);
   });
 });

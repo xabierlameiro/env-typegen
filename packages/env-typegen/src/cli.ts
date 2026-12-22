@@ -149,13 +149,13 @@ async function resolveOptions(values: GenerateValues, cwd: string): Promise<RunG
     generators = ["declaration"];
   }
 
-  const shouldFormat = values["no-format"] === true ? false : (fileConfig?.format ?? true);
+  const format = values["no-format"] === true ? false : fileConfig?.format;
   return {
     ...(contract === undefined ? { input: paths } : { contract }),
     output,
     cwd,
     generators,
-    format: shouldFormat,
+    ...(format !== undefined && { format }),
     stdout: values.stdout ?? false,
     dryRun: values["dry-run"] ?? false,
     silent: values.silent ?? false,
@@ -186,10 +186,13 @@ async function runGenerateCommand(argv: readonly string[], cwd: string): Promise
   const options = await resolveOptions(values, cwd);
   if (values.watch === true) {
     const names = values.config === undefined ? CONFIG_FILE_NAMES : [values.config];
-    startWatch({
+    const stop = await startWatch({
       runOptions: options,
       configPaths: names.map((name) => path.resolve(cwd, name)),
       reload: () => resolveOptions(values, cwd),
+    });
+    process.once("SIGINT", () => {
+      void stop().then(() => log("Watcher stopped."));
     });
     return EXIT.ok;
   }

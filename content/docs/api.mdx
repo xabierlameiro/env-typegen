@@ -21,7 +21,6 @@ await runGenerate({
   input: ".env.example",
   output: "src/env.ts",
   generators: ["typescript", "zod"],
-  format: true,
 });
 ```
 
@@ -35,7 +34,7 @@ type RunGenerateOptions = {
   contract?: string; // Contract file. It wins over input
   output: string; // With several inputs, only its directory and extension are used
   generators: GeneratorName[];
-  format: boolean; // Format the output with Prettier
+  format?: boolean; // true needs Prettier, false never uses it. By default, only if installed
   stdout?: boolean; // Print the output and write nothing
   dryRun?: boolean; // Say what would be written and write nothing
   silent?: boolean;

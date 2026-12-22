@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 /**
@@ -21,12 +21,40 @@ export async function readEnvFile(filePath: string): Promise<string> {
   }
 }
 
+export async function readIfExists(filePath: string): Promise<string | undefined> {
+  try {
+    return await readFile(filePath, "utf8");
+  } catch (err) {
+    if (err instanceof Error && (err as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw err;
+  }
+}
+
+/** Git can check out a file with other line endings, which is not a change. */
+export function hasSameContent(left: string, right: string): boolean {
+  return left.replaceAll("\r\n", "\n") === right.replaceAll("\r\n", "\n");
+}
+
 /**
- * Writes `content` to `filePath`, creating intermediate directories as needed.
- * Overwrites any existing file at that path.
+ * Writes `content` to `filePath`, creating its directories, and returns whether it had to. A file
+ * with the same content is left as it is. The file is replaced in one step, so a failure never
+ * leaves half of it.
  */
-export async function writeOutput(filePath: string, content: string): Promise<void> {
-  const resolved = path.resolve(filePath);
-  await mkdir(path.dirname(resolved), { recursive: true });
-  await writeFile(resolved, content, "utf8");
+export async function writeOutput(filePath: string, content: string): Promise<boolean> {
+  const current = await readIfExists(filePath);
+  if (current !== undefined && hasSameContent(current, content)) return false;
+
+  await mkdir(path.dirname(filePath), { recursive: true });
+  // Replacing a link would leave the file it points to outdated.
+  const target = current === undefined ? path.resolve(filePath) : await realpath(filePath);
+  const temporary = `${target}.${process.pid}.tmp`;
+  try {
+    const mode = current === undefined ? undefined : (await stat(target)).mode;
+    await writeFile(temporary, content, { encoding: "utf8", ...(mode !== undefined && { mode }) });
+    await rename(temporary, target);
+  } catch (err) {
+    await rm(temporary, { force: true });
+    throw err;
+  }
+  return true;
 }

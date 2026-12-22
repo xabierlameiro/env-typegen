@@ -14,7 +14,6 @@ export default defineConfig({
   input: ".env.example",
   output: "env.generated.ts",
   generators: ["typescript", "zod"],
-  format: true,
   schemaFile: "env.contract.mjs",
   diffTargets: [".env", ".env.example", ".env.production"],
   plugins: ["./plugins/custom-validator.mjs"],
@@ -31,7 +30,7 @@ Node.js 22.18 or later, which removes the types on its own. Use only types in th
 | `input`          | all        | Env file, or list of files, to deduce the contract from                                                 |
 | `output`         | `generate` | File to write. Defaults to `src/env.ts`. With several inputs, only its directory and extension are used |
 | `generators`     | `generate` | `typescript`, `zod`, `t3` and `declaration`. Defaults to `typescript`                                   |
-| `format`         | `generate` | Format the output with Prettier. Defaults to `true`                                                     |
+| `format`         | `generate` | [Format](#formatting) the output with Prettier                                                          |
 | `inferenceRules` | all        | Your own type inference rules                                                                           |
 | `schemaFile`     | all        | Contract file. It wins over `input`                                                                     |
 | `diffTargets`    | `diff`     | Files to compare. Defaults to `.env` and `.env.production`                                              |
@@ -41,6 +40,21 @@ Every option is optional. An unknown one or a value of the wrong type is an erro
 version had it. The
 [migration guide](https://github.com/xabierlameiro/env-typegen/blob/main/packages/env-typegen/MIGRATION.md)
 says what to do with each.
+
+### Formatting
+
+The output is formatted with the Prettier of your project and its configuration, so
+`prettier --check` accepts it. Without Prettier the output is not formatted, but it is still readable.
+
+| `format` | Prettier installed | Not installed |
+| -------- | ------------------ | ------------- |
+| Not set  | Formats            | Does nothing  |
+| `true`   | Formats            | Error         |
+| `false`  | Does nothing       | Does nothing  |
+
+If you use another formatter, such as Biome or dprint, exclude the generated file from it. Otherwise
+`--check` finds a difference every time that the formatter changes the file. If you also have Prettier
+installed, set `format: false`.
 
 ### `inferenceRules`
 
@@ -71,7 +85,6 @@ export default defineConfig({
   input: ".env.example",
   output: "env.generated.ts",
   generators: ["typescript", "zod"],
-  format: true,
 });
 ```
 

@@ -35,10 +35,6 @@ async function exists(filePath: string): Promise<boolean> {
 }
 
 describe("cli integration", () => {
-  beforeAll(() => {
-    spawnSync("pnpm", ["build"], { cwd: PACKAGE_ROOT, stdio: "pipe" });
-  });
-
   let dir: string;
 
   afterEach(async () => {

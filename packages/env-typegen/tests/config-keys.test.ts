@@ -95,6 +95,7 @@ describe("configuration keys", () => {
 
   it.each(["generate", "check", "diff"])("should be deterministic in %s", async (command) => {
     const first = await observe([command], "{}", "first.mjs");
+    await rm(path.join(dir, "src"), { recursive: true, force: true });
     expect(await observe([command], "{}", "second.mjs")).toBe(first);
   });
 });

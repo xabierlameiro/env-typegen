@@ -26,7 +26,8 @@ export type RunGenerateOptions = {
   contract?: string;
   output: string;
   generators: GeneratorName[];
-  format: boolean;
+  /** `true` needs Prettier, `false` never uses it, and by default it is used when installed. */
+  format?: boolean;
   stdout?: boolean;
   dryRun?: boolean;
   silent?: boolean;
@@ -190,12 +191,15 @@ export async function planOutputs(options: RunGenerateOptions): Promise<PlannedO
   for (const { source, contract } of contracts) {
     const base = contracts.length > 1 ? deriveOutputBaseForInput(output, source.path) : output;
     for (const generator of generators) {
+      const filePath = deriveOutputPath(base, generator, isSingle);
       const generated = buildOutput(generator, contract, source.path);
       outputs.push({
         generator,
-        path: deriveOutputPath(base, generator, isSingle),
+        path: filePath,
         content:
-          options.format && options.dryRun !== true ? await formatOutput(generated) : generated,
+          options.format === false || options.dryRun === true
+            ? generated
+            : await formatOutput(generated, { filePath, cwd, required: options.format === true }),
         variables: toVariableModels(contract),
       });
     }
@@ -221,8 +225,8 @@ export async function emitOutputs(
       console.log(`Dry run: would write ${outputPath}`);
       continue;
     }
-    await writeOutput(outputPath, content);
-    if (!silent) success(`Generated ${outputPath}`);
+    const isWritten = await writeOutput(outputPath, content);
+    if (!silent) success(isWritten ? `Generated ${outputPath}` : `${outputPath} has no changes`);
   }
 }
 

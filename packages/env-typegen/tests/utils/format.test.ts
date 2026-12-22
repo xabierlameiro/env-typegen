@@ -1,40 +1,60 @@
-import { describe, expect, it } from "vitest";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { formatOutput } from "../../src/utils/format.js";
+import { installPrettier } from "../helpers/prettier.js";
+
+const CONTENT = 'export type Foo={a:string;b:"x"}';
+let dir: string;
+
+beforeEach(async () => {
+  dir = await mkdtemp(path.join(tmpdir(), "env-typegen-format-"));
+});
+
+afterEach(async () => {
+  await rm(dir, { recursive: true, force: true });
+});
+
+const run = (options: { file?: string; cwd?: string; required?: boolean } = {}) => {
+  const { file = "src/env.ts", cwd = dir, required = false } = options;
+  return formatOutput(CONTENT, { filePath: path.join(dir, file), cwd, required });
+};
 
 describe("formatOutput", () => {
-  it("should format TypeScript code with prettier", async () => {
-    const unformatted = "export type Foo={a:string;b:number}";
-    const result = await formatOutput(unformatted);
-    // Prettier breaks this into multiple lines
-    expect(result).toContain("export type Foo");
-    expect(result).toContain("a: string");
-    expect(result).toContain("b: number");
+  it("should return the same content when Prettier is not installed", async () => {
+    expect(await run()).toBe(CONTENT);
   });
 
-  it("should add a trailing newline to formatted output", async () => {
-    const result = await formatOutput("const x = 1;");
-    expect(result.endsWith("\n")).toBe(true);
+  it("should fail when Prettier is required and not installed", async () => {
+    await expect(run({ required: true })).rejects.toThrow(/`format: true`.*not installed/);
   });
 
-  it("should use the typescript parser by default", async () => {
-    // Type annotations are valid in TypeScript, invalid in plain JS
-    const tsCode = "const x: string = 'hello';";
-    const result = await formatOutput(tsCode);
-    expect(result).toContain("const x: string");
+  it("should use the Prettier of the project and its configuration", async () => {
+    await installPrettier(dir);
+    expect(await run({ required: true })).toBe('export type Foo = { a: string; b: "x" };\n');
+    await writeFile(path.join(dir, ".prettierrc"), '{ "singleQuote": true, "semi": false }');
+    expect(await run()).toBe("export type Foo = { a: string; b: 'x' }\n");
   });
 
-  it("should accept a custom babel parser for JS output", async () => {
-    const jsCode = "const x = 1";
-    const result = await formatOutput(jsCode, "babel");
-    expect(result).toBeTruthy();
-    expect(result).toContain("const x = 1");
+  it("should read .editorconfig, as the command of Prettier does", async () => {
+    await installPrettier(dir);
+    await writeFile(path.join(dir, ".editorconfig"), "root = true\n[*]\nmax_line_length = 20\n");
+    expect(await run()).toBe('export type Foo = {\n  a: string;\n  b: "x";\n};\n');
   });
 
-  it("should return the original content unchanged when formatting fails", async () => {
-    // Passing a non-existent parser name causes prettier to throw at runtime,
-    // which exercises the catch branch in formatOutput without any mocking.
-    const content = "some content that would fail";
-    const result = await formatOutput(content, "nonexistent-parser-44e7b3c2");
-    expect(result).toBe(content);
+  it("should prefer the project of the output, and then the current directory", async () => {
+    await mkdir(path.join(dir, "app"));
+    await installPrettier(path.join(dir, "app"));
+    const formatted = 'export type Foo = { a: string; b: "x" };\n';
+    expect(await run({ file: "app/env.ts" })).toBe(formatted);
+    expect(await run({ file: "env.ts", cwd: path.join(dir, "app") })).toBe(formatted);
+    expect(await run({ file: "env.ts" })).toBe(CONTENT);
+  });
+
+  it("should fail when the configuration of Prettier is broken", async () => {
+    await installPrettier(dir);
+    await writeFile(path.join(dir, ".prettierrc"), '{ "plugins": ["not-installed"] }');
+    await expect(run()).rejects.toThrow(/could not format.*not-installed[\s\S]*--no-format/);
   });
 });
