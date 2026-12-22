@@ -3,6 +3,7 @@ import {
   lstat,
   mkdir,
   mkdtemp,
+  open,
   readdir,
   readFile,
   rm,
@@ -106,6 +107,21 @@ describe("writeOutput", () => {
 
     expect(await writeOutput(filePath, "a\nb\n")).toBe(false);
     expect((await stat(filePath)).mtime).toEqual(past);
+
+    await rm(tempDir, { recursive: true });
+  });
+
+  it("should replace a file that another program is reading", async () => {
+    const tempDir = await mkdtemp(path.join(tmpdir(), "envtypegen-"));
+    const filePath = path.join(tempDir, "output.ts");
+    await writeFile(filePath, "previous");
+
+    const reader = await open(filePath);
+    const written = writeOutput(filePath, "next");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await reader.close();
+    expect(await written).toBe(true);
+    expect(await readFile(filePath, "utf8")).toBe("next");
 
     await rm(tempDir, { recursive: true });
   });

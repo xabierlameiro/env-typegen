@@ -47,7 +47,10 @@ async function start(
 }
 
 const waitForOutput = (text: string) =>
-  vi.waitFor(async () => expect(await readFile(file("env.ts"), "utf8")).toContain(text), 5000);
+  vi.waitFor(
+    async () => expect(await readFile(file("env.ts"), "utf8"), messages.join("\n")).toContain(text),
+    5000,
+  );
 
 const waitForMessage = (text: string) =>
   vi.waitFor(() => expect(messages.join("\n")).toContain(text), 5000);

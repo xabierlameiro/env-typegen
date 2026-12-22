@@ -1,5 +1,6 @@
 import { mkdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { setTimeout } from "node:timers/promises";
 
 /**
  * Reads a .env file from `filePath` and returns its full text content.
@@ -35,6 +36,25 @@ export function hasSameContent(left: string, right: string): boolean {
   return left.replaceAll("\r\n", "\n") === right.replaceAll("\r\n", "\n");
 }
 
+const IN_USE_CODES = new Set(["EACCES", "EBUSY", "EPERM"]);
+
+/**
+ * Windows does not replace a file while another program reads it, such as an editor or a
+ * development server. They take milliseconds, so it is tried again for about a second.
+ */
+async function replaceFile(source: string, target: string): Promise<void> {
+  for (let delay = 10; ; delay *= 2) {
+    try {
+      await rename(source, target);
+      return;
+    } catch (err) {
+      const isInUse = IN_USE_CODES.has((err as NodeJS.ErrnoException).code ?? "");
+      if (process.platform !== "win32" || !isInUse || delay > 640) throw err;
+      await setTimeout(delay);
+    }
+  }
+}
+
 /**
  * Writes `content` to `filePath`, creating its directories, and returns whether it had to. A file
  * with the same content is left as it is. The file is replaced in one step, so a failure never
@@ -51,7 +71,7 @@ export async function writeOutput(filePath: string, content: string): Promise<bo
   try {
     const mode = current === undefined ? undefined : (await stat(target)).mode;
     await writeFile(temporary, content, { encoding: "utf8", ...(mode !== undefined && { mode }) });
-    await rename(temporary, target);
+    await replaceFile(temporary, target);
   } catch (err) {
     await rm(temporary, { force: true });
     throw err;
