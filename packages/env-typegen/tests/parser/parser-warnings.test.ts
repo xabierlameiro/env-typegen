@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { runCli } from "../../src/cli.js";
 import { loadValidationContract } from "../../src/contract.js";
+import { parseCommentBlock } from "../../src/parser/comment-parser.js";
 import { parseEnvFileContent } from "../../src/parser/env-parser.js";
 import { loadEnvSource } from "../../src/validation/env-source.js";
 
@@ -106,6 +107,14 @@ describe("annotations", () => {
       ]);
     },
   );
+});
+
+describe("long annotations", () => {
+  it("should not slow down with many spaces before a line break", () => {
+    const start = performance.now();
+    parseCommentBlock([`# @a ${" ".repeat(100_000)}x\ny`]);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
 });
 
 describe("references", () => {

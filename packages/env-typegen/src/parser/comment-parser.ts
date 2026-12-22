@@ -136,7 +136,7 @@ const ANNOTATION_HANDLERS: Readonly<Record<string, AnnotationHandler>> = {
   },
 };
 
-const ANNOTATION_RE = /^@(\w+)(?:\s+(.*))?$/;
+const ANNOTATION_RE = /^@(\w+)(?!\S)/;
 
 /** Processes one comment without its `#`. Returns a message when an annotation is ignored. */
 function processComment(state: AnnotationState, content: string): string | undefined {
@@ -154,7 +154,7 @@ function processComment(state: AnnotationState, content: string): string | undef
       .join(", ");
     return `Unknown annotation${name === "" ? "" : ` @${name}`}. Valid: ${known}.`;
   }
-  const expected = handler(state, match?.[2]?.trim() ?? "");
+  const expected = handler(state, content.slice(name.length + 1).trim());
   return expected === undefined
     ? undefined
     : `Invalid argument for @${name}: expected ${expected}.`;
