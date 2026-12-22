@@ -1,6 +1,6 @@
 {
   "name": "@xlameiro/env-typegen",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Stop using process.env wrong. Zero-config TypeScript types from .env.example.",
   "keywords": [
     "env",
