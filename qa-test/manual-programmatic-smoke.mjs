@@ -95,13 +95,13 @@ await runCase("loadContract + validateContract + ci report", async () => {
     ],
   });
 
-  const parsed = parseEnvFile(path.join(root, ".env"));
+  const parsed = parseEnvFile(path.join(root, ".env.valid"));
   const validationResult = validateContract(parsed, contract, {
-    environment: path.join(root, ".env"),
+    environment: path.join(root, ".env.valid"),
     strict: true,
   });
   const ci = buildCiReport(validationResult, {
-    env: path.join(root, ".env"),
+    env: path.join(root, ".env.valid"),
     timestamp: new Date().toISOString(),
   });
   const ciJson = formatCiReport(ci, { pretty: false });
@@ -139,7 +139,7 @@ await runCase("runValidationCommand", async () => {
     command: "diff",
     argv: [
       "--targets",
-      `${path.join(root, ".env")},${path.join(root, ".env.staging")}`,
+      `${path.join(root, ".env.valid")},${path.join(root, ".env.staging")}`,
       "--contract",
       path.join(root, "env.contract.mjs"),
       "--json",
