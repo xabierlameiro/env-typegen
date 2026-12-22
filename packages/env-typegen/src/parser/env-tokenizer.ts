@@ -21,7 +21,8 @@ export type EnvToken =
 
 const KEY_RE = /^[\w.-]+$/;
 const EXPORT_PREFIX_RE = /^export\s+/;
-const REFERENCE_RE = /\$\{[\w.-]+\}/;
+/** A `${NAME}` that a tool can replace with the value of another variable. */
+export const REFERENCE_RE = /\$\{[\w.-]+\}/;
 const QUOTES = new Set(['"', "'", "`"]);
 
 type ReadValue = Pick<

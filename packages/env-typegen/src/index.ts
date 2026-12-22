@@ -31,7 +31,9 @@ export { runGenerate } from "./pipeline.js";
 export type { RunGenerateOptions } from "./pipeline.js";
 
 export type { EnvTypegenPlugin, PluginReference } from "./plugins.js";
+export { validateEnv } from "./validation/engine.js";
+export type { ValidateEnvOptions } from "./validation/engine.js";
 export type { ValidationIssue, ValidationReport } from "./validation/types.js";
 
-export { defineContract, loadContract } from "./schema/schema-loader.js";
+export { defineContract, loadContract } from "./contract.js";
 export type { EnvContract, EnvContractEntry, EnvVarRuntime } from "./schema/schema-model.js";

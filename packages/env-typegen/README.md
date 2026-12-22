@@ -66,7 +66,7 @@ Add to your GitHub Actions workflow:
   run: npx @xlameiro/env-typegen --check
 ```
 
-Exits `1` if `src/env.ts` is missing or out of sync with `.env.example`, and names the variables
+Exits `1` if `src/env.ts` is missing or out of sync with its contract, and names the variables
 that differ. It does not write any file.
 
 `--check` compares the files that the same command would write, so pass it the same options:
@@ -168,7 +168,13 @@ Both exit with code `1` when they find an error, so either can block a merge.
 Upgrading from 0.3? `verify`, `doctor`, `pull` and the `sync-*` commands were removed. See the
 [migration guide](https://github.com/xabierlameiro/env-typegen/blob/main/packages/env-typegen/MIGRATION.md).
 
-Strict mode is enabled by default. Use `--no-strict` to downgrade undeclared variables to warnings.
+Variables that the contract does not declare are warnings. Use `--max-warnings 0` to fail on them.
+
+In a CI or a deployment without env files, validate the variables of the process:
+
+```bash
+npx @xlameiro/env-typegen check --process-env
+```
 
 ## Cloud snapshots
 
@@ -219,7 +225,7 @@ No. It is framework-agnostic. The `t3` generator is optional.
 
 ### Can I use it without a contract file?
 
-Yes, but an explicit contract also checks enums and ranges.
+Yes. It is deduced from `.env.example` and its annotations. A contract file also adds defaults.
 
 ### Which command should I run in CI?
 

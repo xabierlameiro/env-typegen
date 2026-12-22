@@ -97,12 +97,12 @@ describe("loadConfig", () => {
     expect(config).toEqual({ input: [".env.example", ".env.local.example"] });
   });
 
-  it("should ignore env-typegen.config.ts during auto-discovery", async () => {
+  it("should find env-typegen.config.ts", async () => {
     const configPath = path.join(dir, "env-typegen.config.ts");
     await writeFile(configPath, `export default { input: ".env.example" };\n`, "utf8");
 
     const config = await loadConfig(dir);
-    expect(config).toBeUndefined();
+    expect(config).toEqual({ input: ".env.example" });
   });
 
   it("should prefer env-typegen.config.mjs over .js when both exist", async () => {

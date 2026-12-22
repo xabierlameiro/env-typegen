@@ -21,6 +21,7 @@ const FUNCTIONS = [
   "parseEnvFile",
   "parseEnvFileContent",
   "runGenerate",
+  "validateEnv",
 ];
 
 const TYPES = [
@@ -36,6 +37,7 @@ const TYPES = [
   "ParsedEnvVar",
   "PluginReference",
   "RunGenerateOptions",
+  "ValidateEnvOptions",
   "ValidationIssue",
   "ValidationReport",
 ];

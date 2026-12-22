@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 const CURRENT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ROOT = path.resolve(CURRENT_DIR, "../..");
@@ -157,5 +157,44 @@ describe("cli integration", () => {
     // Ensure neither file contains the other's content (no overwrite)
     expect(content1).not.toContain("REDIS_URL");
     expect(content2).not.toContain("DATABASE_URL");
+  });
+});
+
+describe("TypeScript contract and configuration", () => {
+  let dir: string;
+
+  beforeAll(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), "env-typegen-int-ts-"));
+    await writeFile(
+      path.join(dir, "env.contract.ts"),
+      [
+        'type Entry = { name: string; expectedType: "number"; required: boolean };',
+        'const vars: Entry[] = [{ name: "PORT", expectedType: "number", required: true }];',
+        "export default { vars };",
+      ].join("\n"),
+    );
+    await writeFile(
+      path.join(dir, "env-typegen.config.ts"),
+      'export default { output: "custom.ts" as string };\n',
+    );
+    await writeFile(path.join(dir, ".env"), "PORT=3000\n");
+  });
+
+  afterAll(async () => rm(dir, { recursive: true, force: true }));
+
+  const run = (nodeArgs: string[], ...args: string[]) =>
+    spawnSync("node", [...nodeArgs, DIST_CLI, ...args], { cwd: dir, encoding: "utf8" });
+
+  it("should load both with the type stripping of Node", async () => {
+    expect(run([], "check").status).toBe(0);
+    expect(run([]).status).toBe(0);
+    expect(await readFile(path.join(dir, "custom.ts"), "utf8")).toContain("PORT: number");
+  });
+
+  it("should explain what to do when it is disabled", () => {
+    const { status, stderr } = run(["--no-experimental-strip-types"], "check");
+    expect(status).toBe(1);
+    expect(stderr).toContain("TypeScript support is disabled");
+    expect(stderr).toContain(".mjs");
   });
 });

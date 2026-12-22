@@ -19,8 +19,7 @@ Both exit with code `1` when they find an error, so either can block a merge.
 
 ## Contract file
 
-By default, env-typegen auto-discovers `env.contract.mjs` or `env.contract.js`.
-Use `defineContract` for IDE autocompletion and compile-time shape validation:
+Write it in `env.contract.mjs` or `env.contract.ts`. Use `defineContract` for IDE autocompletion and compile-time shape validation:
 
 ```typescript
 import { defineContract } from "@xlameiro/env-typegen";
@@ -69,48 +68,92 @@ export default defineContract({
 | `name`            | `string`                             | ✅       | Variable name                                                                                                                     |
 | `expectedType`    | `EnvVarType`                         | ✅       | Expected semantic type (`"string"` \| `"number"` \| `"boolean"` \| `"url"` \| `"email"` \| `"semver"` \| `"json"` \| `"unknown"`) |
 | `required`        | `boolean`                            | ✅       | Whether the variable must be present                                                                                              |
-| `default`         | `string`                             | —        | Documents the default. Validation does not read it                                                                                |
+| `default`         | `string`                             | —        | Value when the variable is missing or empty, as text. It wins over `required`                                                     |
 | `enumValues`      | `string[]`                           | —        | Allowed literal values; reported as `ENV_INVALID_VALUE` when breached                                                             |
 | `constraints.min` | `number`                             | —        | Minimum numeric value (only for `"number"` type)                                                                                  |
 | `constraints.max` | `number`                             | —        | Maximum numeric value (only for `"number"` type)                                                                                  |
-| `runtime`         | `"server"` \| `"client"` \| `"edge"` | —        | Documents where the variable is used. Validation does not read it                                                                 |
-| `isSecret`        | `boolean`                            | —        | Marks the variable as sensitive                                                                                                   |
+| `runtime`         | `"server"` \| `"client"` \| `"edge"` | —        | Where the variable is used. A secret with `"client"` is an error                                                                  |
+| `isSecret`        | `boolean`                            | —        | Its value never appears in a report, not even with `--debug-values`                                                               |
 | `description`     | `string`                             | —        | Free text                                                                                                                         |
 
-> **Runtime note**: env-typegen searches for contract files in this order:
-> `env.contract.mjs` → `env.contract.js` → `env.contract.ts`.
-> TypeScript (`.ts`) contract files cannot be loaded by Node.js at runtime without a
-> loader such as `tsx` or `ts-node`. env-typegen stops with an error that names the file
-> and the fix, instead of Node's raw `ERR_UNKNOWN_FILE_EXTENSION`.
-> Rename to `.mjs` and use ESM syntax (`export default defineContract(...)`) for direct
-> Node.js execution.
+An invalid contract stops every command, with one error that lists all its problems.
 
-If no contract file is found, env-typegen can bootstrap from `.env.example`.
+A `default` has to follow the rules of its own variable, and the generated schemas return it
+converted. A variable with `isSecret: true` or `@secret` cannot have one.
 
-## Usage examples
+When nothing says whether a variable is a secret, its name decides: `STRIPE_SECRET_KEY` and
+`DB_PASSWORD` are, and `isSecret: false` corrects a wrong guess.
+
+TypeScript contracts need Node.js 22.18 or later, which removes the types on its own. Use only types
+in them: no `enum`. If your Node.js does not support it, rename the file to `.mjs`.
+
+## Where the contract comes from
+
+`generate`, `check` and `diff` use the first of these that exists, and print which one it was unless you use `--silent`:
+
+1. `--contract`
+2. `--input`
+3. `schemaFile` in the configuration
+4. `input` in the configuration
+5. `env.contract.ts`, `.mts`, `.mjs` or `.js`
+6. `.env.example`, `.env.example.local` or `.env`
+
+With an env file, the contract is deduced from its values and
+[annotations](/docs/generators#annotations), so `@min`, `@enum` or `@secret` also apply to `check`.
+
+If you name a file that does not exist, the command stops instead of trying the next one. When the
+configuration has several inputs, each one is a contract, and `check` and `diff` need `--input` to
+choose.
+
+## What `check` validates
 
 ```bash
-# Validate one source
-env-typegen check --env .env --contract env.contract.mjs
+# The .env of the current directory
+env-typegen check
 
-# Compare drift across standard targets
-env-typegen diff --targets .env,.env.example,.env.production --contract env.contract.mjs
+# Several files combined, as your framework does. The last one wins
+env-typegen check --env .env --env .env.local
+
+# The variables of the process, for a CI or a deployment without files
+env-typegen check --process-env
 ```
 
-## CI pipeline pattern
+`--env`, `--process-env` and `--cloud-provider` cannot be combined.
+
+`check` accepts a value when the generated Zod and t3-env schemas accept it, and the other way
+around. There are two exceptions:
+
+- In a file, a value such as `${HOST}/api` depends on whether your framework expands it, so it gives the
+  warning `ENV_UNRESOLVED_REFERENCE` instead of being validated.
+- A public variable that is a secret, such as `NEXT_PUBLIC_API_KEY`, is an error of the contract and not of
+  the value. Set `isSecret: false` if it can be public.
+
+## What `diff` compares
 
 ```bash
-# Block the merge when the environment breaks the contract
-env-typegen check --env .env --contract env.contract.mjs --json=pretty --output-file reports/env-check.json
-
-# Block the release when environments drift apart
-env-typegen diff --targets .env,.env.staging,.env.production --contract env.contract.mjs --json=pretty --output-file reports/env-drift.json
+env-typegen diff --targets .env.staging,.env.production
 ```
 
-## Strict mode
+It validates each environment against the contract, and reports the required variables that are
+missing in any of them. It needs at least two environments. Different values are not a problem, and
+neither is an optional variable that only one of them has.
 
-- Strict mode is enabled by default.
-- Use `--no-strict` to downgrade undeclared variables to warnings.
+## Problems and exit codes
+
+| Code                       | Severity | Meaning                                          |
+| -------------------------- | -------- | ------------------------------------------------ |
+| `ENV_MISSING`              | error    | A required variable is missing or empty          |
+| `ENV_INVALID_TYPE`         | error    | The value does not have the expected type        |
+| `ENV_INVALID_VALUE`        | error    | The value is out of range or not in the enum     |
+| `ENV_SECRET_EXPOSED`       | error    | A secret is available in the browser             |
+| `ENV_EXTRA`                | warning  | A file has a variable that the contract does not |
+| `ENV_UNRESOLVED_REFERENCE` | warning  | The value has a `${NAME}` reference              |
+
+Errors exit with code `1`. Warnings do not, unless there are more than `--max-warnings`:
+
+```bash
+env-typegen check --max-warnings 0
+```
 
 ## JSON output for CI
 
@@ -152,9 +195,7 @@ export default {
 
 Load them via `--plugin` flags or `plugins` in `env-typegen.config.mjs`.
 
-All validation paths (`--env`, `--contract`, `--targets`, `--cloud-file`, `--output-file`) are resolved from your current working directory.
-For direct Node.js runtime execution, prefer `.mjs` or `.js` contract files.
-TypeScript contract files (`.ts`) require a runtime loader such as `tsx` or `ts-node`.
+Paths in flags are resolved from your current working directory.
 
 ## FAQ
 
@@ -165,7 +206,7 @@ variables.
 
 ### Can I include sensitive values in JSON reports?
 
-Only when intentionally debugging. Use `--debug-values` with care because values may leak into logs.
+No. `--debug-values` includes the values of the other variables, so do not use it in CI logs.
 
 ### Do cloud snapshots replace local `.env` checks?
 

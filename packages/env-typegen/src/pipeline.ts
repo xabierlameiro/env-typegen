@@ -1,6 +1,7 @@
 import path from "node:path";
 
-import { type GeneratorName, type InferenceRule } from "./config.js";
+import type { GeneratorName, InferenceRule } from "./config.js";
+import { type ContractSource, locateContract, readContractSource } from "./contract.js";
 import { generateDeclaration } from "./generators/declaration-generator.js";
 import { generateT3Env } from "./generators/t3-generator.js";
 import { generateTypeScriptTypes } from "./generators/typescript-generator.js";
@@ -10,16 +11,18 @@ import {
   type VariableModel,
 } from "./generators/variable-model.js";
 import { generateZodSchema } from "./generators/zod-generator.js";
-import { parseEnvFileContent } from "./parser/env-parser.js";
-import type { ParsedEnvFile } from "./parser/types.js";
-import { readEnvFile, writeOutput } from "./utils/file.js";
+import { loadPlugins, type PluginReference } from "./plugins.js";
+import type { EnvContract } from "./schema/schema-model.js";
+import { writeOutput } from "./utils/file.js";
 import { formatOutput } from "./utils/format.js";
 import { success } from "./utils/logger.js";
-import { emitParserWarnings } from "./utils/parser-warnings.js";
 
 /** Options accepted by the runGenerate pipeline. */
 export type RunGenerateOptions = {
-  input: string | string[];
+  /** Env file, or list of files, to deduce the contract from. */
+  input?: string | string[];
+  /** Contract file. It wins over `input`. Without either, both are searched as in the CLI. */
+  contract?: string;
   output: string;
   generators: GeneratorName[];
   format: boolean;
@@ -28,6 +31,10 @@ export type RunGenerateOptions = {
   silent?: boolean;
   /** Additional inference rules to prepend before built-in rules. */
   inferenceRules?: InferenceRule[];
+  /** Plugins whose `transformContract` is applied before generating. */
+  plugins?: PluginReference[];
+  /** Directory that every path is relative to. Defaults to the current one. */
+  cwd?: string;
 };
 
 /** Derive the output file path for a generator when multiple generators are in use. */
@@ -75,16 +82,16 @@ function deriveOutputBaseForInput(output: string, inputPath: string): string {
 }
 
 /** Invoke the correct generator function for the given name. */
-function buildOutput(generator: GeneratorName, parsed: ParsedEnvFile): string {
+function buildOutput(generator: GeneratorName, contract: EnvContract, source: string): string {
   switch (generator) {
     case "typescript":
-      return generateTypeScriptTypes(parsed);
+      return generateTypeScriptTypes(contract, { source });
     case "zod":
-      return generateZodSchema(parsed);
+      return generateZodSchema(contract);
     case "t3":
-      return generateT3Env(parsed);
+      return generateT3Env(contract);
     case "declaration":
-      return generateDeclaration(parsed);
+      return generateDeclaration(contract, { source });
   }
 }
 
@@ -95,6 +102,8 @@ export type PlannedOutput = {
   content: string;
   variables: VariableModel[];
 };
+
+type LocatedContract = { source: ContractSource; contract: EnvContract };
 
 /** Compares enums as sets: the order of a union does not change its type. */
 function isSameProcessEnvType(left: VariableModel, right: VariableModel): boolean {
@@ -107,19 +116,20 @@ function isSameProcessEnvType(left: VariableModel, right: VariableModel): boolea
  * Every input that declares a variable augments the same `process.env`, where two different
  * declarations of one property do not compile.
  */
-function assertCompatibleInputs(files: readonly ParsedEnvFile[]): void {
+function assertCompatibleInputs(contracts: readonly LocatedContract[]): void {
   const seen = new Map<string, { filePath: string; model: VariableModel }>();
-  for (const parsed of files) {
-    for (const model of toVariableModels(parsed)) {
+  for (const { source, contract } of contracts) {
+    for (const model of toVariableModels(contract)) {
       const other = seen.get(model.key);
       if (other === undefined) {
-        seen.set(model.key, { filePath: parsed.filePath, model });
+        seen.set(model.key, { filePath: source.path, model });
       } else if (
         isDeclaredInProcessEnv(model) &&
-        (!isSameProcessEnvType(other.model, model) || other.model.isOptional !== model.isOptional)
+        (!isSameProcessEnvType(other.model, model) ||
+          other.model.isOptionalInProcessEnv !== model.isOptionalInProcessEnv)
       ) {
         throw new Error(
-          `${model.key} is declared differently in ${other.filePath} and ${parsed.filePath}. ` +
+          `${model.key} is declared differently in ${other.filePath} and ${source.path}. ` +
             "Give it the same type and the same @required or @optional in both files.",
         );
       }
@@ -139,40 +149,56 @@ function assertDistinctPaths(outputs: readonly PlannedOutput[]): void {
   }
 }
 
+function reportOrigin(
+  source: ContractSource,
+  { vars }: EnvContract,
+  { cwd = process.cwd(), stdout }: RunGenerateOptions,
+): void {
+  const count = `${vars.length} variable${vars.length === 1 ? "" : "s"}`;
+  const message = `Found ${path.relative(cwd, source.path)} (${count})`;
+  // With --stdout, stdout is only the code.
+  if (stdout === true) console.error(message);
+  else success(message);
+}
+
 /**
  * Calculates every output without touching the disk. Fails before anything is written when
  * one of the inputs cannot be read or two of them are incompatible.
  */
 export async function planOutputs(options: RunGenerateOptions): Promise<PlannedOutput[]> {
-  const { input, output, generators, inferenceRules } = options;
-  const inputs = Array.isArray(input) ? input : [input];
+  const { generators, inferenceRules, cwd = process.cwd() } = options;
+  const output = path.resolve(cwd, options.output);
   const isSingle = generators.length === 1;
+  const plugins = await loadPlugins({
+    pluginPaths: [],
+    configPlugins: options.plugins ?? [],
+    cwd,
+  });
 
-  const files: ParsedEnvFile[] = [];
-  for (const inputPath of inputs) {
-    const parsed = parseEnvFileContent(
-      await readEnvFile(inputPath),
-      inputPath,
-      inferenceRules === undefined ? undefined : { inferenceRules },
-    );
-    emitParserWarnings(parsed);
-    files.push(parsed);
+  const contracts: LocatedContract[] = [];
+  for (const source of locateContract({ cwd, contract: options.contract, input: options.input })) {
+    const contract = await readContractSource(source, {
+      plugins,
+      ...(inferenceRules !== undefined && { inferenceRules }),
+    });
+    contracts.push({ source, contract });
+    if (options.silent !== true) reportOrigin(source, contract, options);
   }
   if (generators.includes("typescript") || generators.includes("declaration")) {
-    assertCompatibleInputs(files);
+    assertCompatibleInputs(contracts);
   }
 
   const outputs: PlannedOutput[] = [];
-  for (const parsed of files) {
-    const base = inputs.length > 1 ? deriveOutputBaseForInput(output, parsed.filePath) : output;
+  for (const { source, contract } of contracts) {
+    const base = contracts.length > 1 ? deriveOutputBaseForInput(output, source.path) : output;
     for (const generator of generators) {
-      const generated = buildOutput(generator, parsed);
+      const generated = buildOutput(generator, contract, source.path);
       outputs.push({
         generator,
         path: deriveOutputPath(base, generator, isSingle),
         content:
           options.format && options.dryRun !== true ? await formatOutput(generated) : generated,
-        variables: toVariableModels(parsed),
+        variables: toVariableModels(contract),
       });
     }
   }

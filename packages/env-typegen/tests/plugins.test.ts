@@ -10,17 +10,11 @@ import {
   loadPlugins,
   type EnvTypegenPlugin,
 } from "../src/plugins.js";
-import type { EnvContract, ValidationReport } from "../src/validation/types.js";
+import type { EnvContract } from "../src/schema/schema-model.js";
+import type { ValidationReport } from "../src/validation/types.js";
 
 const baseContract: EnvContract = {
-  schemaVersion: 1,
-  variables: {
-    PORT: {
-      expected: { type: "number" },
-      required: true,
-      clientSide: false,
-    },
-  },
+  vars: [{ name: "PORT", expectedType: "number", required: true }],
 };
 
 const baseReport: ValidationReport = {
@@ -77,15 +71,10 @@ describe("plugins", () => {
     const plugin: EnvTypegenPlugin = {
       name: "transformer",
       transformContract: (contract) => ({
-        ...contract,
-        variables: {
-          ...contract.variables,
-          NEXT_PUBLIC_API_URL: {
-            expected: { type: "url" },
-            required: true,
-            clientSide: true,
-          },
-        },
+        vars: [
+          ...contract.vars,
+          { name: "NEXT_PUBLIC_API_URL", expectedType: "url", required: true },
+        ],
       }),
       transformSource: ({ values }) => ({
         ...values,
@@ -101,7 +90,7 @@ describe("plugins", () => {
     const transformedSource = applySourcePlugins({ environment: "local", values: {} }, [plugin]);
     const transformedReport = applyReportPlugins(baseReport, [plugin]);
 
-    expect(Object.keys(transformedContract.variables)).toContain("NEXT_PUBLIC_API_URL");
+    expect(transformedContract.vars.map(({ name }) => name)).toContain("NEXT_PUBLIC_API_URL");
     expect(transformedSource.PORT).toBe("3000");
     expect(transformedReport.recommendations).toEqual(["Plugin recommendation"]);
   });

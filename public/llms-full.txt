@@ -19,7 +19,7 @@ env-typegen centralizes this workflow and provides both generation and validatio
 
 ### A) Generation pipeline
 
-Input: `.env.example`
+Input: a contract file, or `.env.example`
 
 Outputs:
 
@@ -32,7 +32,7 @@ Outputs:
 
 Input:
 
-- Contract file (`env.contract.mjs` / `.js`)
+- Contract file (`env.contract.ts` / `.mjs`), or the `.env.example` itself
 - One or more environment sources
 
 Commands:
@@ -124,15 +124,18 @@ Import from `@xlameiro/env-typegen`:
   - `loadConfig`
   - `defineContract`
   - `loadContract`
+- Validation:
+  - `validateEnv`
 
 ## Important semantics
 
-- Strict mode is enabled by default for validation commands.
-- `--no-strict` downgrades undeclared variables to warnings.
+- `generate`, `check` and `diff` use the same contract, and accept the same values.
+- Undeclared variables are warnings. `--max-warnings 0` makes them fail.
+- `check --process-env` validates the variables of the process.
 - Paths in flags are resolved from the current working directory, and paths in the config file from its own directory.
 - If contract path is omitted, env-typegen auto-discovers:
-  - `env.contract.mjs`
-  - `env.contract.js`
+  - `env.contract.ts`, `.mts`, `.mjs` or `.js`
+  - `.env.example`, `.env.example.local` or `.env`
 
 ## Documentation map (for retrieval)
 

@@ -9,7 +9,10 @@ import { generateT3Env } from "../../src/generators/t3-generator.js";
 import { generateTypeScriptTypes } from "../../src/generators/typescript-generator.js";
 import { toVariableModels } from "../../src/generators/variable-model.js";
 import { generateZodSchema } from "../../src/generators/zod-generator.js";
+import { contractFromParsed } from "../../src/contract.js";
 import { parseEnvFileContent } from "../../src/parser/env-parser.js";
+import type { EnvContract } from "../../src/schema/schema-model.js";
+import { validateEnv } from "../../src/validation/engine.js";
 import { matchesType } from "../../src/value-rules.js";
 import { compile, type CompiledProject } from "../helpers/compile.js";
 
@@ -187,6 +190,16 @@ export const wrongChoice: EnvVars["CHOICE"] = "c";
     expect(project.run("run-t3.ts")).toEqual(project.run("run-zod.ts"));
   });
 
+  it("should accept the same values in check", () => {
+    const contract = contractFromParsed(ALL_TYPES);
+    const accepted = (key: string) =>
+      VALUES.map((value) => validateEnv(contract, { ...VALID, [key]: value }).status === "ok");
+    const rows = project.run("run-zod.ts") as Record<string, unknown[]>;
+    for (const key of KEYS) {
+      expect(accepted(key), key).toEqual(rows[key]?.map((result) => result !== null));
+    }
+  });
+
   it("should read real values", () => {
     const rows = project.run("run-zod.ts") as Record<string, unknown[]>;
     const read = (key: string, value: string) => rows[key]?.[VALUES.indexOf(value)];
@@ -199,6 +212,73 @@ export const wrongChoice: EnvVars["CHOICE"] = "c";
     expect(read("LINK", "localhost:3000")).toBeNull();
     expect(read("TEXT", " ")).toEqual([" "]);
     expect(read("VERSION", "1.2")).toBeNull();
+  });
+});
+
+describe("compiled output with defaults", () => {
+  const CONTRACT: EnvContract = {
+    vars: [
+      { name: "PORT", expectedType: "number", required: true, default: "3000" },
+      { name: "FLAG", expectedType: "boolean", required: false, default: "off" },
+      { name: "LINK", expectedType: "url", required: false, default: "https://example.com" },
+      { name: "DATA", expectedType: "json", required: false, default: '{"a":"</script>"}' },
+      { name: "TEXT", expectedType: "string", required: false, default: "" },
+      {
+        name: "MODE",
+        expectedType: "string",
+        required: true,
+        enumValues: ["a", "b"],
+        default: "b",
+        description: "Mode",
+      },
+    ],
+  };
+  const EXPECTED = {
+    ...{ PORT: 3000, FLAG: false, LINK: "https://example.com" },
+    ...{ DATA: '{"a":"</script>"}', TEXT: "", MODE: "b" },
+  };
+  let project: CompiledProject;
+
+  beforeAll(() => {
+    project = compile({
+      "env.ts": generateTypeScriptTypes(CONTRACT),
+      "zod.ts": generateZodSchema(CONTRACT),
+      "t3.ts": generateT3Env(CONTRACT),
+      "types.ts": `
+import type { EnvVars } from "./env";
+import type { Env } from "./zod";
+export const port = (env: EnvVars): number => env.PORT;
+export const mode = (env: Env): "a" | "b" => env.MODE;
+export const flag = (env: Env): boolean => env.FLAG;
+// @ts-expect-error process.env does not have the default
+export const raw: string = process.env.PORT;`,
+      "run.ts": `
+import { envSchema } from "./zod.js";
+const { env } = await import("./t3.js");
+const t3 = Object.fromEntries(Object.keys(env).map((key) => [key, env[key as keyof typeof env]]));
+console.log(JSON.stringify({ zod: envSchema.parse(process.env), t3 }));`,
+    });
+  }, COMPILE_TIMEOUT);
+
+  afterAll(() => project.remove());
+
+  it("should type a variable with a default as always present, except in process.env", () => {
+    expect(project.errors).toEqual([]);
+  });
+
+  it.each([
+    ["missing", {}],
+    ["empty", { PORT: "", FLAG: "", LINK: "", DATA: "", TEXT: "", MODE: "" }],
+  ])("should return the converted defaults when it is %s", (_name, env) => {
+    expect(project.run("run.ts", env)).toEqual({ zod: EXPECTED, t3: EXPECTED });
+    expect(validateEnv(CONTRACT, env).status).toBe("ok");
+  });
+
+  it("should prefer a value", () => {
+    expect(project.run("run.ts", { PORT: "1" })).toMatchObject({
+      zod: { PORT: 1 },
+      t3: { PORT: 1 },
+    });
   });
 });
 

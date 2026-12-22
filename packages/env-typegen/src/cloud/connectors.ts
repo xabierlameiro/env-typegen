@@ -94,6 +94,12 @@ export async function loadCloudSource(
     }
     throw err;
   }
-  const parsed: unknown = JSON.parse(raw);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    // The original message quotes the content, which can be a secret.
+    throw new Error(`${options.filePath} is not valid JSON.`);
+  }
   return parseProviderPayload(options.provider, parsed);
 }

@@ -1,19 +1,13 @@
 // CLI entry point — shebang (#!/usr/bin/env node) is injected by tsup banner config.
-import { existsSync, realpathSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { inspect, parseArgs } from "node:util";
 
-import {
-  CONFIG_FILE_NAMES,
-  importConfigFile,
-  loadConfig,
-  type EnvTypegenConfig,
-  type GeneratorName,
-} from "./config.js";
+import { CONFIG_FILE_NAMES, loadCommandConfig, type GeneratorName } from "./config.js";
+import { locateContract } from "./contract.js";
 import { generationHint } from "./generation-hint.js";
-import { parseEnvFile } from "./parser/env-parser.js";
 import {
   emitOutputs,
   type PlannedOutput,
@@ -22,7 +16,7 @@ import {
 } from "./pipeline.js";
 import { assertCommandNotRemoved } from "./removed.js";
 import { checkOutputs } from "./sync-check.js";
-import { error, log, success } from "./utils/logger.js";
+import { error, log } from "./utils/logger.js";
 import { runValidationCommand } from "./validation-command.js";
 import { startWatch } from "./watch.js";
 
@@ -47,13 +41,16 @@ const HELP_TEXT = [
   "  diff          Compare multiple environments for drift",
   "",
   "Options:",
-  "  -i, --input <path>      Input env file (default: auto-detect .env.example)",
+  "      --contract <path>   Contract file (default: auto-detect env.contract.*)",
+  "  -i, --input <path>      Env file to deduce the contract from (default: .env.example)",
   "  -o, --output <path>     Output file (default: src/env.ts)",
   "  -f, --format <name>     Output format: ts|zod|t3|declaration (default: ts)",
   "  -g, --generator <name>  Alias for --format (backward compatible)",
   "      --no-format         Skip Prettier formatting",
   "  -m, --mode augment      Write env.d.ts augmentation instead (no migration needed)",
   "      --check             Exit 1 if an output is missing or out of sync, without writing",
+  "      --plugin <path>     Plugin module path (repeatable)",
+  "  -c, --config <path>     Config file path",
   "  -w, --watch             Watch for changes and regenerate",
   "  -v, --version           Print version",
   "  -h, --help              Show this help",
@@ -69,26 +66,32 @@ const FORMAT_TO_GENERATOR: Readonly<Record<string, GeneratorName>> = {
   declaration: "declaration",
 };
 
-/** Ordered list of candidate input files checked when no --input flag is provided. */
-const ENV_INPUT_FALLBACK_CHAIN = [".env.example", ".env.example.local", ".env"] as const;
+const GENERATE_OPTIONS = {
+  input: { type: "string", short: "i", multiple: true },
+  contract: { type: "string" },
+  plugin: { type: "string", multiple: true },
+  output: { type: "string", short: "o" },
+  generator: { type: "string", short: "g", multiple: true },
+  format: { type: "string", short: "f", multiple: true },
+  "no-format": { type: "boolean" },
+  stdout: { type: "boolean" },
+  "dry-run": { type: "boolean" },
+  silent: { type: "boolean", short: "s" },
+  watch: { type: "boolean", short: "w" },
+  config: { type: "string", short: "c" },
+  check: { type: "boolean" },
+  mode: { type: "string", short: "m" },
+  version: { type: "boolean", short: "v" },
+  help: { type: "boolean", short: "h" },
+} as const;
+
+type GenerateValues = ReturnType<typeof parseArgs<{ options: typeof GENERATE_OPTIONS }>>["values"];
 
 /** Default output path for the zero-arg generate case. */
 const DEFAULT_OUTPUT = "src/env.ts";
 
 /** Default output path when --mode augment is used. */
 const DEFAULT_AUGMENT_OUTPUT = "env.d.ts";
-
-/**
- * Walks the fallback chain and returns the first candidate that exists in `cwd`.
- * Returns `undefined` when none are found.
- */
-function findInputInFallbackChain(cwd: string): string | undefined {
-  for (const candidate of ENV_INPUT_FALLBACK_CHAIN) {
-    const resolved = path.resolve(cwd, candidate);
-    if (existsSync(resolved)) return resolved;
-  }
-  return undefined;
-}
 
 function normalizeGenerator(input: string): GeneratorName | undefined {
   return FORMAT_TO_GENERATOR[input] ?? FORMAT_TO_GENERATOR[input.toLowerCase()];
@@ -125,67 +128,6 @@ function getErrorMessage(errorValue: unknown): string {
   return inspect(errorValue, { depth: 2 });
 }
 
-/** Resolve a config-file path relative to the config file's directory when relative. */
-function resolveConfigRelative(value: string | undefined, configDir: string): string | undefined {
-  if (value === undefined || path.isAbsolute(value)) return value;
-  return path.resolve(configDir, value);
-}
-
-/** Apply resolved (config-dir-relative) input/output paths onto a raw config object. */
-function applyConfigPaths(config: EnvTypegenConfig, configDir: string): EnvTypegenConfig {
-  let input: string | string[] | undefined;
-  if (Array.isArray(config.input)) {
-    input = config.input.map((v) => resolveConfigRelative(v, configDir) ?? v);
-  } else {
-    input = resolveConfigRelative(config.input, configDir);
-  }
-  const output = resolveConfigRelative(config.output, configDir);
-  return {
-    ...config,
-    ...(input !== undefined && { input }),
-    ...(output !== undefined && { output }),
-  };
-}
-
-type ResolvedInput = {
-  input: string | string[];
-};
-
-/**
- * Resolves the input file for the generate pipeline.
- * When no explicit input is provided, walks the ENV_INPUT_FALLBACK_CHAIN.
- * Exits with code 1 and prints actionable guidance when no file is found.
- */
-function resolveInput(
-  cliInput: string[] | undefined,
-  configInput: string | string[] | undefined,
-  cwd: string,
-): ResolvedInput {
-  const explicit = cliInput ?? configInput;
-  if (explicit !== undefined) {
-    return { input: explicit };
-  }
-
-  const detected = findInputInFallbackChain(cwd);
-  if (detected === undefined) {
-    error("No input file found.");
-    log("");
-    log(`  Tried: ${ENV_INPUT_FALLBACK_CHAIN.join(", ")}`);
-    log("");
-    log("  Create a .env.example with your required environment variables:");
-    log("    DATABASE_URL=postgres://localhost/myapp");
-    log("    NEXTAUTH_SECRET=changeme");
-    log("");
-    log("  Or specify a file: npx @xlameiro/env-typegen --input .env.local");
-    process.exit(1);
-  }
-
-  const count = parseEnvFile(detected).vars.length;
-  const displayPath = path.relative(cwd, detected);
-  success(`Found ${displayPath} (${count} variable${count === 1 ? "" : "s"})`);
-  return { input: detected };
-}
-
 /** The command that was run, without `--check`, ready to paste in a shell. */
 function toRegenerateCommand(argv: readonly string[]): string {
   const args = argv
@@ -198,15 +140,21 @@ function toRegenerateCommand(argv: readonly string[]): string {
 
 /** Drives the final generate/check/watch dispatch and the usage hint. */
 async function dispatchGenerate(
-  params: { shouldWatch: boolean; isCheck: boolean; showHint: boolean; cwd: string },
+  params: { values: GenerateValues; cwd: string },
   options: RunGenerateOptions,
   argv: readonly string[],
 ): Promise<void> {
-  const { shouldWatch, isCheck, showHint, cwd } = params;
+  const { values, cwd } = params;
+  const isCheck = values.check === true;
 
   // --check never writes, so it wins over --watch.
-  if (shouldWatch && !isCheck) {
-    startWatch({ inputPath: options.input, runOptions: options });
+  if (values.watch === true && !isCheck) {
+    const names = values.config === undefined ? CONFIG_FILE_NAMES : [values.config];
+    startWatch({
+      runOptions: options,
+      configPaths: names.map((name) => path.resolve(cwd, name)),
+      reload: () => resolveOptions(values, cwd),
+    });
     return;
   }
 
@@ -218,7 +166,7 @@ async function dispatchGenerate(
   }
 
   await emitOutputs(outputs, options);
-  if (showHint) {
+  if (!options.dryRun && !options.stdout && !options.silent) {
     for (const output of outputs) printGenerationHint(cwd, output);
   }
 }
@@ -236,37 +184,12 @@ type ValidationSubcommand = "check" | "diff";
 async function runValidationSubcommand(
   subcommand: ValidationSubcommand,
   argv: string[],
+  cwd: string,
 ): Promise<void> {
-  const exitCode = await runValidationCommand({ command: subcommand, argv });
+  const exitCode = await runValidationCommand({ command: subcommand, argv, cwd });
   if (exitCode !== 0) {
     process.exitCode = exitCode;
   }
-}
-
-/** Resolve the config file at an explicit user-supplied path, with an existence check. */
-async function loadExplicitConfig(
-  configPath: string,
-  userPath: string,
-): Promise<EnvTypegenConfig | undefined> {
-  if (!existsSync(configPath)) {
-    const displayPath = path.isAbsolute(userPath)
-      ? userPath
-      : `${userPath} (resolved: ${configPath})`;
-    throw new Error(`Config file not found: ${displayPath}`);
-  }
-  const configDir = path.dirname(configPath);
-  const rawConfig = await importConfigFile(configPath);
-  return rawConfig ? applyConfigPaths(rawConfig, configDir) : undefined;
-}
-
-function findAutoDiscoveredConfigPath(cwd: string): string | undefined {
-  for (const configName of CONFIG_FILE_NAMES) {
-    const resolvedPath = path.resolve(cwd, configName);
-    if (existsSync(resolvedPath)) {
-      return resolvedPath;
-    }
-  }
-  return undefined;
 }
 
 function parseGenerateAlias(argv: string[]): string[] {
@@ -276,87 +199,36 @@ function parseGenerateAlias(argv: string[]): string[] {
   return argv;
 }
 
-async function maybeRunValidationSubcommand(argv: string[]): Promise<boolean> {
+async function maybeRunValidationSubcommand(argv: string[], cwd: string): Promise<boolean> {
   const maybeSubcommand = argv[0];
   if (maybeSubcommand === undefined || !VALIDATION_SUBCOMMANDS.has(maybeSubcommand)) {
     return false;
   }
 
-  await runValidationSubcommand(maybeSubcommand as ValidationSubcommand, argv.slice(1));
+  await runValidationSubcommand(maybeSubcommand as ValidationSubcommand, argv.slice(1), cwd);
   return true;
 }
 
-async function loadCliConfig(
-  values: { config?: string },
-  cwd: string,
-): Promise<EnvTypegenConfig | undefined> {
-  if (values.config !== undefined) {
-    return loadExplicitConfig(path.resolve(values.config), values.config);
+/** Merges the flags with the configuration. The flags win. */
+async function resolveOptions(values: GenerateValues, cwd: string): Promise<RunGenerateOptions> {
+  const loadedConfig = await loadCommandConfig(values.config, cwd);
+  const fileConfig = loadedConfig?.config;
+  if (loadedConfig !== undefined && values.config === undefined) {
+    log(`Using config: ${loadedConfig.filePath}`);
   }
 
-  const fileConfig = await loadConfig(cwd);
-  if (fileConfig !== undefined) {
-    const autoConfigPath = findAutoDiscoveredConfigPath(cwd);
-    if (autoConfigPath !== undefined) {
-      log(`Using config: ${autoConfigPath}`);
-    }
-  }
-
-  return fileConfig;
-}
-
-export async function runCli(
-  argv: string[] = process.argv.slice(2),
-  cwd = process.cwd(),
-): Promise<void> {
-  // "generate" is the implicit default subcommand — accept it explicitly as an alias
-  // so `env-typegen generate -i ...` behaves the same as `env-typegen -i ...`.
-  const normalizedArgv = parseGenerateAlias(argv);
-  assertCommandNotRemoved(normalizedArgv[0]);
-  if (await maybeRunValidationSubcommand(normalizedArgv)) return;
-
-  const { values } = parseArgs({
-    args: normalizedArgv,
-    options: {
-      input: { type: "string", short: "i", multiple: true },
-      output: { type: "string", short: "o" },
-      generator: { type: "string", short: "g", multiple: true },
-      format: { type: "string", short: "f", multiple: true },
-      "no-format": { type: "boolean" },
-      stdout: { type: "boolean" },
-      "dry-run": { type: "boolean" },
-      silent: { type: "boolean", short: "s" },
-      watch: { type: "boolean", short: "w" },
-      config: { type: "string", short: "c" },
-      check: { type: "boolean" },
-      mode: { type: "string", short: "m" },
-      version: { type: "boolean", short: "v" },
-      help: { type: "boolean", short: "h" },
-    } as const,
-  });
-
-  if (values.version === true) {
-    console.log(VERSION);
-    return;
-  }
-
-  if (values.help === true) {
-    console.log(HELP_TEXT);
-    return;
-  }
-
-  const fileConfig = await loadCliConfig(values, cwd);
-
-  // Validate --mode flag
-  if (values.mode !== undefined && values.mode !== "augment") {
-    error(`Unknown --mode value: ${values.mode}. Valid: augment`);
-    process.exit(1);
-  }
   const isAugmentMode = values.mode === "augment";
 
   // Merge: CLI flags take precedence over config file values
-  const cliInput = values.input?.length ? values.input : undefined;
-  const { input } = resolveInput(cliInput, fileConfig?.input, cwd);
+  const sources = locateContract({
+    cwd,
+    contract: values.contract,
+    input: values.input,
+    schemaFile: fileConfig?.schemaFile,
+    configInput: fileConfig?.input,
+  });
+  const paths = sources.map((source) => source.path);
+  const contract = sources[0]?.kind === "contract" ? sources[0].path : undefined;
 
   // Resolve output path (always absolute, anchored to cwd for testability)
   const defaultOutput = isAugmentMode ? DEFAULT_AUGMENT_OUTPUT : DEFAULT_OUTPUT;
@@ -370,32 +242,56 @@ export async function runCli(
   }
 
   const shouldFormat = values["no-format"] === true ? false : (fileConfig?.format ?? true);
-  const useStdout = values.stdout ?? false;
-  const isDryRun = values["dry-run"] ?? false;
-  const isSilent = values.silent ?? false;
-  const shouldWatch = values.watch ?? false;
-
-  const options: RunGenerateOptions = {
-    input,
+  return {
+    ...(contract === undefined ? { input: paths } : { contract }),
     output,
+    cwd,
     generators,
     format: shouldFormat,
-    stdout: useStdout,
-    dryRun: isDryRun,
-    silent: isSilent,
+    stdout: values.stdout ?? false,
+    dryRun: values["dry-run"] ?? false,
+    silent: values.silent ?? false,
+    plugins: [
+      ...(fileConfig?.plugins ?? []),
+      ...(values.plugin ?? []).map((item) => path.resolve(cwd, item)),
+    ],
     ...(fileConfig?.inferenceRules !== undefined && { inferenceRules: fileConfig.inferenceRules }),
   };
+}
 
-  await dispatchGenerate(
-    {
-      shouldWatch,
-      isCheck: values.check === true,
-      showHint: !isDryRun && !useStdout && !isSilent,
-      cwd,
-    },
-    options,
-    normalizedArgv,
-  );
+export async function runCli(
+  argv: string[] = process.argv.slice(2),
+  cwd = process.cwd(),
+): Promise<void> {
+  // "generate" is the implicit default subcommand — accept it explicitly as an alias
+  // so `env-typegen generate -i ...` behaves the same as `env-typegen -i ...`.
+  const normalizedArgv = parseGenerateAlias(argv);
+  assertCommandNotRemoved(normalizedArgv[0]);
+  if (await maybeRunValidationSubcommand(normalizedArgv, cwd)) return;
+
+  const { values } = parseArgs({
+    args: normalizedArgv,
+    options: GENERATE_OPTIONS,
+  });
+
+  if (values.version === true) {
+    console.log(VERSION);
+    return;
+  }
+
+  if (values.help === true) {
+    console.log(HELP_TEXT);
+    return;
+  }
+
+  // Validate --mode flag
+  if (values.mode !== undefined && values.mode !== "augment") {
+    error(`Unknown --mode value: ${values.mode}. Valid: augment`);
+    process.exit(1);
+  }
+
+  const options = await resolveOptions(values, cwd);
+  await dispatchGenerate({ values, cwd }, options, normalizedArgv);
 }
 
 // Only auto-execute when this file is the CLI entry point, not when imported.

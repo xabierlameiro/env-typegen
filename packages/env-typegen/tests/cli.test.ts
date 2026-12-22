@@ -223,18 +223,6 @@ describe("runCli", () => {
     expect(output).toContain("--input");
   });
 
-  it("should call process.exit(1) when no env file is found in the fallback chain", async () => {
-    // dir is a fresh empty temp dir — no .env.example, .env.example.local, or .env
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.spyOn(console, "log").mockImplementation(() => {});
-    const exitSpy = vi.spyOn(process, "exit").mockImplementation((_code) => {
-      throw new Error(`process.exit(${String(_code)})`);
-    });
-
-    await expect(runCli([], dir)).rejects.toThrow("process.exit(1)");
-    expect(exitSpy).toHaveBeenCalledWith(1);
-  });
-
   it("should run the generate pipeline when --input and --output are provided", async () => {
     const inputPath = path.join(dir, ".env.example");
     await writeFile(inputPath, "MY_VAR=hello\n");
@@ -536,16 +524,8 @@ describe("runCli", () => {
     expect(output).toContain("declare namespace NodeJS");
   });
 
-  it("should exit with 1 and print actionable guidance when no env file is found in fallback chain", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.spyOn(console, "log").mockImplementation(() => {});
-    const exitSpy = vi.spyOn(process, "exit").mockImplementation((_code) => {
-      throw new Error(`process.exit(${String(_code)})`);
-    });
-
-    // dir is empty — no .env.example, .env.example.local, or .env
-    await expect(runCli([], dir)).rejects.toThrow("process.exit(1)");
-    expect(exitSpy).toHaveBeenCalledWith(1);
+  it("should print actionable guidance when there is nothing to read", async () => {
+    await expect(runCli([], dir)).rejects.toThrow(/No input file found[\s\S]*\.env\.example/);
   });
 
   it("should reject an unknown --mode value with exit 1", async () => {
@@ -675,10 +655,7 @@ describe("runCli — check subcommand routing", () => {
       contractPath,
       [
         "export default {",
-        "  schemaVersion: 1,",
-        "  variables: {",
-        '    PORT: { expected: { type: "number" }, required: true, clientSide: false },',
-        "  },",
+        '  vars: [{ name: "PORT", expectedType: "number", required: true }],',
         "};",
         "",
       ].join("\n"),
@@ -700,10 +677,7 @@ describe("runCli — check subcommand routing", () => {
       contractPath,
       [
         "export default {",
-        "  schemaVersion: 1,",
-        "  variables: {",
-        '    PORT: { expected: { type: "number" }, required: true, clientSide: false },',
-        "  },",
+        '  vars: [{ name: "PORT", expectedType: "number", required: true }],',
         "};",
         "",
       ].join("\n"),
@@ -724,10 +698,7 @@ describe("runCli — check subcommand routing", () => {
       contractPath,
       [
         "export default {",
-        "  schemaVersion: 1,",
-        "  variables: {",
-        '    PORT: { expected: { type: "number" }, required: true, clientSide: false },',
-        "  },",
+        '  vars: [{ name: "PORT", expectedType: "number", required: true }],',
         "};",
         "",
       ].join("\n"),

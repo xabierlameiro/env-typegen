@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { runCli } from "../../src/cli.js";
-import { loadValidationContract } from "../../src/contract.js";
+import { readContractSource } from "../../src/contract.js";
 import { parseCommentBlock } from "../../src/parser/comment-parser.js";
 import { parseEnvFileContent } from "../../src/parser/env-parser.js";
 import { loadEnvSource } from "../../src/validation/env-source.js";
@@ -150,10 +150,10 @@ describe("one reader for every command", () => {
 
   it("should give the same keys to generate and check", async () => {
     await writeFile(filePath, 'export A=1\nlower_case=x\nB="2" # note\n');
-    const contract = await loadValidationContract({ fallbackExamplePath: filePath, cwd: dir });
-    const values = await loadEnvSource({ filePath });
+    const contract = await readContractSource({ kind: "example", path: filePath });
+    const { values } = await loadEnvSource(filePath);
     expect(values).toEqual({ A: "1", lower_case: "x", B: "2" });
-    expect(Object.keys(contract.variables)).toEqual(Object.keys(values));
+    expect(contract.vars.map(({ name }) => name)).toEqual(Object.keys(values));
   });
 
   it("should count the variables it generates and warn without the content", async () => {
@@ -168,7 +168,7 @@ describe("one reader for every command", () => {
 
   it("should warn when reading a file to validate", async () => {
     await writeFile(filePath, "A=1\nSECRET LINE\n");
-    await loadEnvSource({ filePath });
+    await loadEnvSource(filePath);
     expect(warned.mock.calls.flat().join("\n")).toMatch(/ENV_UNPARSED_LINE.*Line 2/);
   });
 });

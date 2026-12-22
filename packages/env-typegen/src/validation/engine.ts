@@ -1,6 +1,9 @@
+import { REFERENCE_RE } from "../parser/env-tokenizer.js";
+import type { EnvVarType } from "../parser/types.js";
+import type { EnvContract, EnvContractEntry } from "../schema/schema-model.js";
+import { acceptsValue, isSecret, validateContract } from "../schema/validate-contract.js";
+import { matchesType } from "../value-rules.js";
 import type {
-  EnvContract,
-  EnvContractVariable,
   Expected,
   IssueCode,
   IssueSeverity,
@@ -9,512 +12,180 @@ import type {
   ValidationReport,
 } from "./types.js";
 
-type ValidateValueResult =
-  | { isValid: true; receivedType: string }
-  | { isValid: false; receivedType: string; issueType: "invalid_type" | "invalid_value" };
-
-type ValidateAgainstContractOptions = {
-  contract: EnvContract;
-  values: Record<string, string>;
+/** An environment to validate. */
+export type EnvSource = {
+  /** Name shown in the report. */
   environment: string;
-  strict: boolean;
-  debugValues: boolean;
+  values: Readonly<Record<string, string | undefined>>;
+  /**
+   * - `file`: the framework may still expand its `${NAME}` references.
+   * - `cloud`: final values that somebody declared.
+   * - `process`: final values, mixed with others that the contract does not have to know.
+   */
+  kind: "file" | "cloud" | "process";
+  /** Variables that are secret whatever the contract says. */
+  secrets?: ReadonlySet<string>;
 };
 
-type DiffEnvironmentSourcesOptions = {
-  contract: EnvContract;
-  sources: Record<string, Record<string, string>>;
-  strict: boolean;
-  debugValues: boolean;
-};
+type ReportOptions = { debugValues: boolean };
 
-// Dots are excluded from each domain-segment class so that the literal \.
-// separators are unambiguous, eliminating super-linear backtracking.
-const EMAIL_RE = /^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/;
-// Dots are excluded from inside [\w.-] groups: only the literal \. separator
-// carries dot semantics, so there is no backtracking ambiguity (ReDoS-safe).
-const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/;
+/** Types to try, from the most to the least specific. */
+const DETECTABLE_TYPES: readonly EnvVarType[] = [
+  ...(["boolean", "number", "semver", "url", "email", "json"] as const),
+];
 
-function detectReceivedType(value: string): string {
-  const normalized = value.trim();
-  if (normalized.length === 0) return "unknown";
-  if (["true", "false", "1", "0", "yes", "no"].includes(normalized.toLowerCase())) return "boolean";
-  if (!Number.isNaN(Number(normalized)) && Number.isFinite(Number(normalized))) return "number";
-  if (SEMVER_RE.test(normalized)) return "semver";
-  try {
-    const url = new URL(normalized);
-    if (url.protocol.length > 0) return "url";
-  } catch {
-    // noop
-  }
-  if (EMAIL_RE.test(normalized)) return "email";
-  try {
-    const parsed: unknown = JSON.parse(normalized);
-    if (typeof parsed === "object" && parsed !== null) return "json";
-  } catch {
-    // noop
-  }
-  return "string";
+function detectType(value: string): EnvVarType {
+  return DETECTABLE_TYPES.find((type) => matchesType(type, value)) ?? "string";
 }
 
-function validateNumber(
-  expected: Extract<Expected, { type: "number" }>,
-  normalized: string,
-  receivedType: string,
-): ValidateValueResult {
-  const parsed = Number(normalized);
-  if (Number.isNaN(parsed) || !Number.isFinite(parsed)) {
-    return { isValid: false, receivedType, issueType: "invalid_type" };
-  }
-  if (expected.min !== undefined && parsed < expected.min) {
-    return { isValid: false, receivedType, issueType: "invalid_value" };
-  }
-  if (expected.max !== undefined && parsed > expected.max) {
-    return { isValid: false, receivedType, issueType: "invalid_value" };
-  }
-  return { isValid: true, receivedType };
+function toExpected({ expectedType, enumValues, constraints }: EnvContractEntry): Expected {
+  if (enumValues !== undefined) return { type: "enum", values: enumValues };
+  return { type: expectedType, ...(expectedType === "number" && constraints) };
 }
 
-function validateBoolean(normalized: string, receivedType: string): ValidateValueResult {
-  if (!["true", "false", "1", "0", "yes", "no"].includes(normalized.toLowerCase())) {
-    return { isValid: false, receivedType, issueType: "invalid_type" };
-  }
-  return { isValid: true, receivedType };
+function readValue({ values }: EnvSource, name: string): string | undefined {
+  // An empty value counts as missing, as in the generated schemas.
+  const value = Object.hasOwn(values, name) ? values[name] : undefined;
+  return value === "" ? undefined : value;
 }
 
-function validateEnum(
-  expected: Extract<Expected, { type: "enum" }>,
-  normalized: string,
-  receivedType: string,
-): ValidateValueResult {
-  if (!expected.values.includes(normalized)) {
-    return { isValid: false, receivedType, issueType: "invalid_value" };
-  }
-  return { isValid: true, receivedType };
-}
-
-function validateUrl(normalized: string, receivedType: string): ValidateValueResult {
-  try {
-    const value = new URL(normalized);
-    if (value.protocol.length === 0)
-      return { isValid: false, receivedType, issueType: "invalid_type" };
-    return { isValid: true, receivedType };
-  } catch {
-    return { isValid: false, receivedType, issueType: "invalid_type" };
-  }
-}
-
-function validateEmail(normalized: string, receivedType: string): ValidateValueResult {
-  if (!EMAIL_RE.test(normalized))
-    return { isValid: false, receivedType, issueType: "invalid_type" };
-  return { isValid: true, receivedType };
-}
-
-function validateJson(normalized: string, receivedType: string): ValidateValueResult {
-  try {
-    const parsed: unknown = JSON.parse(normalized);
-    if (typeof parsed === "object" && parsed !== null) return { isValid: true, receivedType };
-    return { isValid: false, receivedType, issueType: "invalid_type" };
-  } catch {
-    return { isValid: false, receivedType, issueType: "invalid_type" };
-  }
-}
-
-function validateSemver(normalized: string, receivedType: string): ValidateValueResult {
-  if (!SEMVER_RE.test(normalized))
-    return { isValid: false, receivedType, issueType: "invalid_value" };
-  return { isValid: true, receivedType };
-}
-
-function validateValueAgainstExpected(expected: Expected, rawValue: string): ValidateValueResult {
-  const normalized = rawValue.trim();
-  const receivedType = detectReceivedType(normalized);
-
-  if (expected.type === "unknown" || expected.type === "string")
-    return { isValid: true, receivedType };
-  if (expected.type === "number") return validateNumber(expected, normalized, receivedType);
-  if (expected.type === "boolean") return validateBoolean(normalized, receivedType);
-  if (expected.type === "enum") return validateEnum(expected, normalized, receivedType);
-  if (expected.type === "url") return validateUrl(normalized, receivedType);
-  if (expected.type === "email") return validateEmail(normalized, receivedType);
-  if (expected.type === "json") return validateJson(normalized, receivedType);
-  if (expected.type === "semver") return validateSemver(normalized, receivedType);
-  return { isValid: true, receivedType };
-}
-
-function toIssueCode(issueType: IssueType): IssueCode {
-  if (issueType === "missing") return "ENV_MISSING";
-  if (issueType === "extra") return "ENV_EXTRA";
-  if (issueType === "invalid_type") return "ENV_INVALID_TYPE";
-  if (issueType === "invalid_value") return "ENV_INVALID_VALUE";
-  if (issueType === "conflict") return "ENV_CONFLICT";
-  return "ENV_SECRET_EXPOSED";
-}
-
-function toIssueValue(params: {
-  value: string | undefined;
-  debugValues: boolean;
-  isSecret: boolean;
-}): string | null {
-  const { value, debugValues, isSecret } = params;
-  if (!debugValues) return null;
-  if (value === undefined) return null;
-  if (isSecret) return null;
-  return value;
-}
-
-function createIssue(params: {
+type Finding = {
   type: IssueType;
-  severity: IssueSeverity;
-  key: string;
-  environment: string;
+  severity?: IssueSeverity;
   message: string;
-  value?: string;
-  debugValues: boolean;
-  isSecret?: boolean;
-  expected?: Expected;
   receivedType?: string;
-}): ValidationIssue {
+};
+
+function checkValue(entry: EnvContractEntry, value: string, source: EnvSource): Finding[] {
+  const { name, expectedType, enumValues } = entry;
+  const findings: Finding[] = [];
+  const isPlainText =
+    enumValues === undefined && (expectedType === "string" || expectedType === "unknown");
+
+  if (source.kind === "file" && !isPlainText && REFERENCE_RE.test(value)) {
+    findings.push({
+      type: "unresolved_reference",
+      severity: "warning",
+      message: `Variable ${name} contains a reference. Its final value was not checked.`,
+    });
+  } else if (!acceptsValue(entry, value)) {
+    const isWrongType = enumValues === undefined && !matchesType(expectedType, value);
+    findings.push({
+      type: isWrongType ? "invalid_type" : "invalid_value",
+      message: `Variable ${name} has an invalid ${isWrongType ? "type" : "value"}.`,
+      receivedType: detectType(value),
+    });
+  }
+  if (isSecret(entry) && (entry.runtime === "client" || name.startsWith("NEXT_PUBLIC_"))) {
+    findings.push({
+      type: "secret_exposed",
+      message: `Secret variable ${name} is marked as client-side.`,
+    });
+  }
+  return findings;
+}
+
+function checkEntry(entry: EnvContractEntry, source: EnvSource): Finding[] {
+  const value = readValue(source, entry.name);
+  if (value !== undefined) return checkValue(entry, value, source);
+  if (!entry.required || entry.default !== undefined) return [];
+  return [{ type: "missing", message: `Required variable ${entry.name} is missing.` }];
+}
+
+function toIssue(
+  finding: Finding,
+  entry: Pick<EnvContractEntry, "name" | "isSecret">,
+  context: { source: EnvSource; options: ReportOptions; expected?: Expected },
+): ValidationIssue {
+  const { source, options, expected } = context;
+  const canShow =
+    options.debugValues && !isSecret(entry) && source.secrets?.has(entry.name) !== true;
   return {
-    code: toIssueCode(params.type),
-    type: params.type,
-    severity: params.severity,
-    key: params.key,
-    environment: params.environment,
-    message: params.message,
-    value: toIssueValue({
-      value: params.value,
-      debugValues: params.debugValues,
-      isSecret: params.isSecret ?? false,
-    }),
-    ...(params.expected !== undefined && { expected: params.expected }),
-    ...(params.receivedType !== undefined && { receivedType: params.receivedType }),
+    code: `ENV_${finding.type.toUpperCase()}` as IssueCode,
+    type: finding.type,
+    severity: finding.severity ?? "error",
+    key: entry.name,
+    environment: source.environment,
+    message: finding.message,
+    value: canShow ? (readValue(source, entry.name) ?? null) : null,
+    ...(expected !== undefined && { expected }),
+    ...(finding.receivedType !== undefined && { receivedType: finding.receivedType }),
   };
 }
 
-function dedupeIssues(issues: ValidationIssue[]): ValidationIssue[] {
-  const seen = new Set<string>();
-  const unique: ValidationIssue[] = [];
+function validateSource(
+  contract: EnvContract,
+  source: EnvSource,
+  options: ReportOptions,
+): ValidationIssue[] {
+  const issues = contract.vars.flatMap((entry) =>
+    checkEntry(entry, source).map((finding) =>
+      toIssue(finding, entry, { source, options, expected: toExpected(entry) }),
+    ),
+  );
+  if (source.kind === "process") return issues;
 
-  for (const issue of issues) {
-    const token = [
-      issue.code,
-      issue.type,
-      issue.severity,
-      issue.environment,
-      issue.key,
-      issue.message,
-      issue.receivedType ?? "",
-    ].join("|");
-    if (seen.has(token)) continue;
-    seen.add(token);
-    unique.push(issue);
-  }
-
-  return unique;
+  const declared = new Set(contract.vars.map(({ name }) => name));
+  const extras = Object.keys(source.values).filter((name) => !declared.has(name));
+  return [
+    ...issues,
+    ...extras.map((name) =>
+      toIssue(
+        {
+          type: "extra",
+          severity: "warning",
+          message: `Variable ${name} is not defined in the contract.`,
+        },
+        { name },
+        { source, options },
+      ),
+    ),
+  ];
 }
 
-function buildReport(env: string, issues: ValidationIssue[]): ValidationReport {
-  const dedupedIssues = dedupeIssues(issues);
-  const errors = dedupedIssues.filter((item) => item.severity === "error").length;
-  const warnings = dedupedIssues.filter((item) => item.severity === "warning").length;
-  const status = errors > 0 ? "fail" : "ok";
-
+/** Validates every environment against the same contract, which has to be valid. */
+export function validateSources(
+  contract: EnvContract,
+  sources: readonly EnvSource[],
+  options: ReportOptions & { name: string },
+): ValidationReport {
+  const issues = sources.flatMap((source) => validateSource(contract, source, options));
+  const errors = issues.filter(({ severity }) => severity === "error").length;
   return {
     schemaVersion: 1,
-    status,
-    summary: {
-      errors,
-      warnings,
-      total: dedupedIssues.length,
-    },
-    issues: dedupedIssues,
-    meta: {
-      env,
-      timestamp: new Date().toISOString(),
-    },
+    status: errors > 0 ? "fail" : "ok",
+    summary: { errors, warnings: issues.length - errors, total: issues.length },
+    issues,
+    meta: { env: options.name, timestamp: new Date().toISOString() },
   };
 }
 
-function isClientSecret(variable: EnvContractVariable, key: string): boolean {
-  return variable.secret === true && (variable.clientSide || key.startsWith("NEXT_PUBLIC_"));
-}
-
-type ContractCheckContext = {
-  options: ValidateAgainstContractOptions;
-  issues: ValidationIssue[];
+export type ValidateEnvOptions = {
+  /**
+   * `process` (default) when the values are final, such as `process.env`. `file` when they
+   * come from an env file: undeclared variables and `${NAME}` references are warnings.
+   */
+  source?: "process" | "file";
+  /** Name of the environment in the report. Defaults to `source`. */
+  environment?: string;
+  /** Include the values that are not secret in the issues. */
+  debugValues?: boolean;
 };
 
-function checkContractVariable(
-  key: string,
-  variable: EnvContractVariable,
-  context: ContractCheckContext,
-): void {
-  const { options, issues } = context;
-  const value = options.values[key];
-  // BUG-04: for required variables, an empty string value (KEY=) is treated the
-  // same as a completely absent key — both should produce ENV_MISSING.
-  // For optional variables, an empty value (KEY=) is intentional and valid.
-  const hasValue = value !== undefined && (value !== "" || !variable.required);
-
-  if (variable.required && !hasValue) {
-    issues.push(
-      createIssue({
-        type: "missing",
-        severity: "error",
-        key,
-        environment: options.environment,
-        message: `Required variable ${key} is missing.`,
-        debugValues: options.debugValues,
-        expected: variable.expected,
-      }),
-    );
-    return;
-  }
-
-  if (!hasValue) return;
-
-  const validation = validateValueAgainstExpected(variable.expected, value);
-  if (!validation.isValid) {
-    const message =
-      validation.issueType === "invalid_type"
-        ? `Variable ${key} has invalid type.`
-        : `Variable ${key} has invalid value.`;
-    issues.push(
-      createIssue({
-        type: validation.issueType,
-        severity: "error",
-        key,
-        environment: options.environment,
-        message,
-        value,
-        debugValues: options.debugValues,
-        isSecret: variable.secret === true,
-        expected: variable.expected,
-        receivedType: validation.receivedType,
-      }),
-    );
-  }
-
-  if (isClientSecret(variable, key)) {
-    issues.push(
-      createIssue({
-        type: "secret_exposed",
-        severity: "error",
-        key,
-        environment: options.environment,
-        message: `Secret variable ${key} is marked as client-side.`,
-        value,
-        debugValues: options.debugValues,
-        isSecret: true,
-        expected: variable.expected,
-      }),
-    );
-  }
-}
-
-export function validateAgainstContract(options: ValidateAgainstContractOptions): ValidationReport {
-  const issues: ValidationIssue[] = [];
-  const contractKeys = new Set(Object.keys(options.contract.variables));
-
-  for (const [key, variable] of Object.entries(options.contract.variables)) {
-    checkContractVariable(key, variable, { options, issues });
-  }
-
-  for (const [key, value] of Object.entries(options.values)) {
-    if (contractKeys.has(key)) continue;
-    const severity: IssueSeverity = options.strict ? "error" : "warning";
-    issues.push(
-      createIssue({
-        type: "extra",
-        severity,
-        key,
-        environment: options.environment,
-        message: `Variable ${key} is not defined in the contract.`,
-        value,
-        debugValues: options.debugValues,
-      }),
-    );
-  }
-
-  return buildReport(options.environment, issues);
-}
-
-function collectUnionKeys(
+/**
+ * Validates values against a contract, with the same result as `check --json`. Throws only
+ * when the contract is not valid.
+ */
+export function validateEnv(
   contract: EnvContract,
-  sources: Record<string, Record<string, string>>,
-): Set<string> {
-  const union = new Set<string>(Object.keys(contract.variables));
-  for (const source of Object.values(sources)) {
-    for (const key of Object.keys(source)) {
-      union.add(key);
-    }
-  }
-  return union;
-}
-
-type SourceEntry = { sourceName: string; value: string | undefined };
-
-type DiffKeyContext = {
-  variable: EnvContractVariable | undefined;
-  options: DiffEnvironmentSourcesOptions;
-  issues: ValidationIssue[];
-};
-
-function diffMissingEntries(key: string, missing: SourceEntry[], context: DiffKeyContext): void {
-  const { variable, options, issues } = context;
-  for (const entry of missing) {
-    issues.push(
-      createIssue({
-        type: "missing",
-        severity: "error",
-        key,
-        environment: entry.sourceName,
-        message: `Variable ${key} is missing in ${entry.sourceName}.`,
-        debugValues: options.debugValues,
-        ...(variable !== undefined && { expected: variable.expected }),
-      }),
-    );
-  }
-}
-
-function diffTypeConflicts(key: string, present: SourceEntry[], context: DiffKeyContext): void {
-  const { variable, options, issues } = context;
-  const typeBySource = new Map<string, string>();
-  for (const entry of present) {
-    typeBySource.set(entry.sourceName, detectReceivedType(entry.value ?? ""));
-  }
-  // BUG-07: exclude "unknown" (empty-value entries) when evaluating type diversity.
-  // An empty value means "not set" and is already covered by ENV_MISSING issues.
-  // Comparing "unknown" against real types produces misleading ENV_CONFLICT messages
-  // where both expected and received appear as the same type (e.g. expected=string
-  // received=string) because the conflict is between an empty env and a non-empty
-  // one, not between two genuinely different types.
-  const knownTypes = new Set<string>();
-  for (const t of typeBySource.values()) {
-    if (t !== "unknown") knownTypes.add(t);
-  }
-  if (knownTypes.size <= 1) return;
-  for (const [sourceName, detectedType] of typeBySource.entries()) {
-    issues.push(
-      createIssue({
-        type: "conflict",
-        severity: "error",
-        key,
-        environment: sourceName,
-        message: `Variable ${key} has conflicting inferred type across environments.`,
-        debugValues: options.debugValues,
-        receivedType: detectedType,
-        ...(options.sources[sourceName]?.[key] !== undefined && {
-          value: options.sources[sourceName]?.[key],
-        }),
-        ...(variable !== undefined && { expected: variable.expected }),
-      }),
-    );
-  }
-}
-
-function diffPresentEntry(key: string, entry: SourceEntry, context: DiffKeyContext): void {
-  const { variable, options, issues } = context;
-  if (entry.value === undefined) return;
-
-  if (variable === undefined) {
-    const severity: IssueSeverity = options.strict ? "error" : "warning";
-    issues.push(
-      createIssue({
-        type: "extra",
-        severity,
-        key,
-        environment: entry.sourceName,
-        message: `Variable ${key} is not defined in the contract.`,
-        value: entry.value,
-        debugValues: options.debugValues,
-      }),
-    );
-    return;
-  }
-
-  const validation = validateValueAgainstExpected(variable.expected, entry.value);
-  if (!validation.isValid) {
-    const message =
-      validation.issueType === "invalid_type"
-        ? `Variable ${key} has invalid type in ${entry.sourceName}.`
-        : `Variable ${key} has invalid value in ${entry.sourceName}.`;
-    issues.push(
-      createIssue({
-        type: validation.issueType,
-        severity: "error",
-        key,
-        environment: entry.sourceName,
-        message,
-        value: entry.value,
-        debugValues: options.debugValues,
-        isSecret: variable.secret === true,
-        expected: variable.expected,
-        receivedType: validation.receivedType,
-      }),
-    );
-  }
-
-  if (isClientSecret(variable, key)) {
-    issues.push(
-      createIssue({
-        type: "secret_exposed",
-        severity: "error",
-        key,
-        environment: entry.sourceName,
-        message: `Secret variable ${key} is marked as client-side.`,
-        value: entry.value,
-        debugValues: options.debugValues,
-        isSecret: true,
-        expected: variable.expected,
-      }),
-    );
-  }
-}
-
-export function diffEnvironmentSources(options: DiffEnvironmentSourcesOptions): ValidationReport {
-  const issues: ValidationIssue[] = [];
-  const sourceNames = Object.keys(options.sources);
-  const unionKeys = collectUnionKeys(options.contract, options.sources);
-
-  for (const key of unionKeys) {
-    const variable = options.contract.variables[key];
-    const valuesBySource: SourceEntry[] = sourceNames.map((sourceName) => ({
-      sourceName,
-      value: options.sources[sourceName]?.[key],
-    }));
-    // Presence is determined by key existence in the file, not value content.
-    // A key with an empty value (KEY=) is "present" — not missing.
-    const present = valuesBySource.filter((entry) => entry.value !== undefined);
-    const missing = valuesBySource.filter((entry) => entry.value === undefined);
-
-    if (present.length === 0 && variable?.required === true) {
-      for (const entry of missing) {
-        issues.push(
-          createIssue({
-            type: "missing",
-            severity: "error",
-            key,
-            environment: entry.sourceName,
-            message: `Required variable ${key} is missing in ${entry.sourceName}.`,
-            debugValues: options.debugValues,
-            expected: variable.expected,
-          }),
-        );
-      }
-      continue;
-    }
-
-    const ctx: DiffKeyContext = { variable, options, issues };
-    if (present.length > 0) {
-      diffMissingEntries(key, missing, ctx);
-    }
-    diffTypeConflicts(key, present, ctx);
-    for (const entry of present) {
-      diffPresentEntry(key, entry, ctx);
-    }
-  }
-
-  return buildReport("diff", issues);
+  values: Readonly<Record<string, string | undefined>>,
+  options: ValidateEnvOptions = {},
+): ValidationReport {
+  const { source: kind = "process", debugValues = false } = options;
+  const environment = options.environment ?? kind;
+  validateContract(contract, "the contract");
+  return validateSources(contract, [{ environment, values, kind }], {
+    name: environment,
+    debugValues,
+  });
 }

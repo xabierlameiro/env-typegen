@@ -1,266 +1,146 @@
 import { describe, expect, it } from "vitest";
 
-import { diffEnvironmentSources, validateAgainstContract } from "../../src/validation/engine.js";
-import type { EnvContract } from "../../src/validation/types.js";
+import type { EnvContract, EnvContractEntry } from "../../src/schema/schema-model.js";
+import { validateEnv, validateSources } from "../../src/validation/engine.js";
 
-const contract: EnvContract = {
-  schemaVersion: 1,
-  variables: {
-    DATABASE_URL: {
-      expected: { type: "url" },
-      required: true,
-      clientSide: false,
-      secret: true,
-    },
-    PORT: {
-      expected: { type: "number", min: 1000, max: 9000 },
-      required: true,
-      clientSide: false,
-    },
-    NEXT_PUBLIC_API_URL: {
-      expected: { type: "url" },
-      required: true,
-      clientSide: true,
-      secret: false,
-    },
-  },
-};
+function contractOf(...vars: (Partial<EnvContractEntry> & { name: string })[]): EnvContract {
+  return { vars: vars.map((entry) => ({ expectedType: "string", required: true, ...entry })) };
+}
 
-describe("validation engine", () => {
-  it("should report missing required variables as errors", () => {
-    const report = validateAgainstContract({
-      contract,
-      values: { PORT: "3000" },
-      environment: "local",
-      strict: true,
-      debugValues: false,
-    });
+/** `CODE severity KEY` of each issue. */
+function summarize(report: ReturnType<typeof validateEnv>): string[] {
+  return report.issues.map(({ code, severity, key }) => `${code} ${severity} ${key}`);
+}
 
-    expect(report.status).toBe("fail");
-    expect(report.issues.some((issue) => issue.code === "ENV_MISSING")).toBe(true);
+const PORT = {
+  name: "PORT",
+  expectedType: "number",
+  constraints: { min: 1, max: 5000 },
+} as const;
+
+describe("validateEnv", () => {
+  it("should report a missing and an empty required variable alike", () => {
+    const contract = contractOf({ name: "KEY" });
+    expect(summarize(validateEnv(contract, {}))).toEqual(["ENV_MISSING error KEY"]);
+    expect(summarize(validateEnv(contract, { KEY: "" }))).toEqual(["ENV_MISSING error KEY"]);
+    expect(validateEnv(contract, { KEY: "x" }).status).toBe("ok");
   });
 
-  it("should downgrade extra variables to warnings when strict is false", () => {
-    const report = validateAgainstContract({
-      contract,
-      values: {
-        DATABASE_URL: "https://db.example.com",
-        PORT: "3000",
-        NEXT_PUBLIC_API_URL: "https://api.example.com",
-        EXTRA_FLAG: "true",
-      },
-      environment: "local",
-      strict: false,
-      debugValues: false,
-    });
-
-    const extra = report.issues.find((issue) => issue.code === "ENV_EXTRA");
-    expect(extra?.severity).toBe("warning");
+  it("should not find inherited properties", () => {
+    expect(summarize(validateEnv(contractOf({ name: "constructor" }), {}))).toHaveLength(1);
   });
 
-  it("should detect secret exposure when secret is marked client-side", () => {
-    const insecureContract: EnvContract = {
-      schemaVersion: 1,
-      variables: {
-        NEXT_PUBLIC_SECRET_TOKEN: {
-          expected: { type: "string" },
-          required: true,
-          clientSide: true,
-          secret: true,
-        },
-      },
+  it("should accept a missing variable that is optional or has a default", () => {
+    const contract = contractOf(
+      { name: "OPTIONAL", expectedType: "url", required: false },
+      { ...PORT, default: "3000" },
+    );
+    expect(validateEnv(contract, { PORT: "" }).issues).toEqual([]);
+  });
+
+  it("should tell a wrong type from a wrong value", () => {
+    const contract = contractOf(PORT, { name: "MODE", enumValues: ["a", "b"] });
+    expect(summarize(validateEnv(contract, { PORT: "x", MODE: "c" }))).toEqual([
+      "ENV_INVALID_TYPE error PORT",
+      "ENV_INVALID_VALUE error MODE",
+    ]);
+    const [issue] = validateEnv(contract, { PORT: "9999", MODE: "a" }).issues;
+    expect(issue).toMatchObject({
+      code: "ENV_INVALID_VALUE",
+      expected: { type: "number", min: 1, max: 5000 },
+      receivedType: "number",
+    });
+  });
+
+  it("should not trim values", () => {
+    const contract = contractOf({ name: "FLAG", expectedType: "boolean" });
+    expect(validateEnv(contract, { FLAG: "true " }).status).toBe("fail");
+  });
+
+  it.each(["source: process", "source: file"])(
+    "should treat undeclared variables by %s",
+    (name) => {
+      const source = name === "source: file" ? "file" : "process";
+      const report = validateEnv(contractOf(), { PATH: "/bin" }, { source });
+      expect(summarize(report)).toEqual(source === "file" ? ["ENV_EXTRA warning PATH"] : []);
+      expect(report.status).toBe("ok");
+    },
+  );
+
+  it("should not judge a reference of a file, and judge it in the process", () => {
+    const contract = contractOf({ name: "API_URL", expectedType: "url" }, { name: "TEXT" });
+    const values = { API_URL: "${HOST}/api", TEXT: "${HOST}" };
+    expect(summarize(validateEnv(contract, values, { source: "file" }))).toEqual([
+      "ENV_UNRESOLVED_REFERENCE warning API_URL",
+    ]);
+    expect(summarize(validateEnv(contract, values))).toEqual(["ENV_INVALID_TYPE error API_URL"]);
+  });
+
+  it("should report a secret that reaches the browser", () => {
+    const contract = contractOf(
+      { name: "NEXT_PUBLIC_TOKEN" },
+      { name: "NEXT_PUBLIC_API_KEY", isSecret: false },
+      { name: "KEY", runtime: "client", isSecret: true },
+    );
+    const values = { NEXT_PUBLIC_TOKEN: "x", NEXT_PUBLIC_API_KEY: "x", KEY: "x" };
+    expect(summarize(validateEnv(contract, values))).toEqual([
+      "ENV_SECRET_EXPOSED error NEXT_PUBLIC_TOKEN",
+      "ENV_SECRET_EXPOSED error KEY",
+    ]);
+  });
+
+  it("should only show values that are not secret, and only when asked", () => {
+    const contract = contractOf(
+      PORT,
+      { name: "PIN", expectedType: "number", isSecret: true },
+      { name: "DB_PASSWORD", expectedType: "number" },
+      { name: "TOKEN_TTL", expectedType: "number", isSecret: false },
+    );
+    const values = {
+      ...{ PORT: "v1", PIN: "v2", DB_PASSWORD: "v3", TOKEN_TTL: "v4" },
+      ...{ EXTRA: "v5", EXTRA_SECRET: "v6" },
     };
-
-    const report = validateAgainstContract({
-      contract: insecureContract,
-      values: { NEXT_PUBLIC_SECRET_TOKEN: "plain-secret" },
-      environment: "local",
-      strict: true,
-      debugValues: false,
-    });
-
-    expect(report.issues.some((issue) => issue.code === "ENV_SECRET_EXPOSED")).toBe(true);
+    const run = (debugValues: boolean) =>
+      validateEnv(contract, values, { source: "file", debugValues });
+    expect(JSON.stringify(run(false))).not.toMatch(/"v\d"/);
+    expect(run(true).issues.map(({ value }) => value)).toEqual([
+      ...["v1", null, null, "v4"],
+      ...["v5", null],
+    ]);
   });
 
-  it("should not expose secret values when debugValues is true", () => {
-    const insecureContract: EnvContract = {
-      schemaVersion: 1,
-      variables: {
-        NEXT_PUBLIC_CLIENT_SECRET: {
-          expected: { type: "string" },
-          required: true,
-          clientSide: true,
-          secret: true,
-        },
-      },
-    };
-
-    const report = validateAgainstContract({
-      contract: insecureContract,
-      values: { NEXT_PUBLIC_CLIENT_SECRET: "shhh-super-secret" },
-      environment: "local",
-      strict: true,
-      debugValues: true,
-    });
-
-    const issue = report.issues.find((item) => item.code === "ENV_SECRET_EXPOSED");
-    expect(issue).toBeDefined();
-    expect(issue?.value).toBeNull();
-  });
-
-  it("should detect drift and conflicts across sources", () => {
-    const report = diffEnvironmentSources({
-      contract,
-      strict: true,
-      debugValues: false,
-      sources: {
-        ".env": {
-          DATABASE_URL: "https://db.example.com",
-          PORT: "3000",
-          NEXT_PUBLIC_API_URL: "https://api.example.com",
-        },
-        ".env.example": {
-          DATABASE_URL: "https://db.example.com",
-          PORT: "not-a-number",
-        },
-      },
-    });
-
-    expect(report.status).toBe("fail");
-    expect(report.issues.some((issue) => issue.code === "ENV_CONFLICT")).toBe(true);
-    expect(report.issues.some((issue) => issue.code === "ENV_MISSING")).toBe(true);
-  });
-
-  describe("D2 — empty values (KEY=) must not be treated as missing", () => {
-    it("should report ENV_MISSING when a required key is present with an empty value in validateAgainstContract (BUG-04)", () => {
-      // BUG-04 fix: KEY= for a required variable is treated the same as a missing key.
-      // An empty required var must produce ENV_MISSING so deployments don't succeed
-      // while using an unset secret (e.g. STRIPE_SECRET_KEY=).
-      const report = validateAgainstContract({
-        contract,
-        values: {
-          DATABASE_URL: "", // required but empty — should now be ENV_MISSING
-          PORT: "3000",
-          NEXT_PUBLIC_API_URL: "https://api.example.com",
-        },
-        environment: "local",
-        strict: true,
-        debugValues: false,
-      });
-
-      const missingIssues = report.issues.filter(
-        (issue) => issue.code === "ENV_MISSING" && issue.key === "DATABASE_URL",
-      );
-      expect(missingIssues).toHaveLength(1);
-    });
-
-    it("should NOT report ENV_MISSING when a key is present with an empty value in diffEnvironmentSources", () => {
-      const report = diffEnvironmentSources({
-        contract,
-        strict: true,
-        debugValues: false,
-        sources: {
-          ".env": {
-            DATABASE_URL: "https://db.example.com",
-            PORT: "3000",
-            NEXT_PUBLIC_API_URL: "https://api.example.com",
-          },
-          ".env.example": {
-            DATABASE_URL: "", // KEY= in .env.example — present but empty
-            PORT: "3000",
-            NEXT_PUBLIC_API_URL: "https://api.example.com",
-          },
-        },
-      });
-
-      const missingIssues = report.issues.filter(
-        (issue) => issue.code === "ENV_MISSING" && issue.key === "DATABASE_URL",
-      );
-      expect(missingIssues).toHaveLength(0);
-    });
-
-    it("should still report ENV_MISSING when a key is completely absent from a source", () => {
-      // Entirely absent key (not in the file at all) must still be ENV_MISSING.
-      const report = diffEnvironmentSources({
-        contract,
-        strict: true,
-        debugValues: false,
-        sources: {
-          ".env": {
-            DATABASE_URL: "https://db.example.com",
-            PORT: "3000",
-            NEXT_PUBLIC_API_URL: "https://api.example.com",
-          },
-          ".env.example": {
-            PORT: "3000",
-            // DATABASE_URL not present at all → truly missing
-          },
-        },
-      });
-
-      const missingIssues = report.issues.filter(
-        (issue) => issue.code === "ENV_MISSING" && issue.key === "DATABASE_URL",
-      );
-      expect(missingIssues.length).toBeGreaterThan(0);
-    });
+  it("should throw when the contract is not valid", () => {
+    expect(() => validateEnv(contractOf({ name: "" }), {})).toThrow("Invalid contract");
   });
 });
 
-// ---------------------------------------------------------------------------
-// BUG-07 — empty values in one source must not trigger ENV_CONFLICT
-// ---------------------------------------------------------------------------
-
-describe("BUG-07 — empty values (KEY=) must not trigger ENV_CONFLICT", () => {
-  const simpleContract: EnvContract = {
-    schemaVersion: 1,
-    variables: {
-      API_KEY: {
-        expected: { type: "string" },
-        required: false,
-        clientSide: false,
-      },
-    },
-  };
-
-  it("should not flag ENV_CONFLICT when only difference is empty vs non-empty value", () => {
-    // Pre-fix: the empty value was inferred as type "unknown", which counted as a
-    // distinct type alongside "string", producing a false ENV_CONFLICT.
-    // Post-fix: "unknown" is excluded from the type diversity count.
-    const report = diffEnvironmentSources({
-      contract: simpleContract,
-      strict: false,
-      debugValues: false,
-      sources: {
-        ".env": { API_KEY: "sk-abc123" },
-        ".env.example": { API_KEY: "" }, // empty → previously inferred "unknown"
-      },
-    });
-
-    const conflictIssues = report.issues.filter(
-      (issue) => issue.code === "ENV_CONFLICT" && issue.key === "API_KEY",
+describe("validateSources", () => {
+  const contract = contractOf(
+    { name: "REDIS_URL", expectedType: "url" },
+    { name: "SENTRY_DSN", required: false },
+    { name: "PORT", expectedType: "number", default: "3000" },
+  );
+  const compare = (first: Record<string, string>, second: Record<string, string>) =>
+    validateSources(
+      contract,
+      [
+        { environment: ".env", values: first, kind: "file" },
+        { environment: ".env.production", values: second, kind: "file" },
+      ],
+      { name: "diff", debugValues: true },
     );
-    expect(conflictIssues).toHaveLength(0);
+
+  it("should report a variable that is missing in one environment", () => {
+    const { issues } = compare({ REDIS_URL: "redis://a" }, {});
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({ code: "ENV_MISSING", environment: ".env.production" });
   });
 
-  it("should still detect ENV_CONFLICT when two non-empty values have incompatible types", () => {
-    // Conflicts between a real number and a real URL should still be flagged.
-    const report = diffEnvironmentSources({
-      contract: simpleContract,
-      strict: false,
-      debugValues: false,
-      sources: {
-        ".env": { API_KEY: "3000" }, // inferred as number
-        ".env.example": { API_KEY: "https://api.example.com" }, // inferred as url
-      },
-    });
-
-    // Both have non-empty values with different inferred types → conflict expected.
-    const hasConflict = report.issues.some(
-      (issue) => issue.code === "ENV_CONFLICT" && issue.key === "API_KEY",
+  it("should ignore different values and what may be missing", () => {
+    const { issues } = compare(
+      { REDIS_URL: "redis://a" },
+      { REDIS_URL: "https://b.com:1", SENTRY_DSN: "1.2.3", PORT: "1" },
     );
-    // Note: The engine may not detect this specific type conflict depending on the
-    // contract type, but empty-vs-non-empty must definitely NOT produce a conflict.
-    // The primary assertion is the non-regression test above (no false positives).
-    expect(hasConflict).toBeDefined(); // presence check — avoids brittle type inference assertion
+    expect(issues).toEqual([]);
   });
 });

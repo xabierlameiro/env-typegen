@@ -12,7 +12,7 @@ This page lists every export of `@xlameiro/env-typegen`.
 
 ### `runGenerate`
 
-Reads the input, runs the generators and writes the files, like `env-typegen generate`.
+Reads the contract, runs the generators and writes the files, like `env-typegen generate`.
 
 ```typescript
 import { runGenerate } from "@xlameiro/env-typegen";
@@ -31,7 +31,8 @@ If one input fails, nothing is written.
 
 ```typescript
 type RunGenerateOptions = {
-  input: string | string[];
+  input?: string | string[]; // Env files to deduce the contract from
+  contract?: string; // Contract file. It wins over input
   output: string; // With several inputs, only its directory and extension are used
   generators: GeneratorName[];
   format: boolean; // Format the output with Prettier
@@ -39,8 +40,12 @@ type RunGenerateOptions = {
   dryRun?: boolean; // Say what would be written and write nothing
   silent?: boolean;
   inferenceRules?: InferenceRule[];
+  plugins?: PluginReference[];
+  cwd?: string; // Directory that paths are relative to
 };
 ```
+
+Without `input` or `contract`, both are searched [as in the CLI](/docs/validation#where-the-contract-comes-from).
 
 ## Parse
 
@@ -157,7 +162,8 @@ A rule based on the name does not apply when the example value contradicts it.
 
 ## Generate text
 
-Each function takes a `ParsedEnvFile` and returns the code without formatting it or writing it.
+Each function takes an [`EnvContract`](#envcontract) or a [`ParsedEnvFile`](#parsedenvfile), and returns
+the code without formatting it or writing it.
 [Generators](/docs/generators) shows what each one produces.
 
 ### `generateTypeScriptTypes`
@@ -206,8 +212,8 @@ export default defineConfig({ input: ".env.example", generators: ["zod"] });
 
 ### `loadConfig`
 
-Loads `env-typegen.config.mjs` or `env-typegen.config.js` from a directory, by default the current
-one. Returns `undefined` when there is none.
+Loads `env-typegen.config.ts`, `.mts`, `.mjs` or `.js` from a directory, by default the current one.
+Returns `undefined` when there is none.
 
 ```typescript
 const config = await loadConfig("apps/web");
@@ -232,8 +238,8 @@ Returns the object it receives. It gives you types and completion in `env.contra
 
 ### `loadContract`
 
-Loads `env.contract.mjs` or `env.contract.js` from a directory, by default the current one. Returns
-`undefined` when there is none. It throws if there is only an `env.contract.ts`, which Node cannot load.
+Loads `env.contract.ts`, `.mts`, `.mjs` or `.js` from a directory, by default the current one. Returns
+`undefined` when there is none, and throws when the contract is not valid.
 
 ```typescript
 const contract = await loadContract();
@@ -255,6 +261,38 @@ One variable of the contract. The fields are in
 ```typescript
 type EnvVarRuntime = "server" | "client" | "edge";
 ```
+
+## Validate
+
+### `validateEnv`
+
+Validates values against a contract and returns the same report as `check --json`. It does not read
+files or end the process, and only throws when the contract is not valid.
+
+```typescript
+import { validateEnv } from "@xlameiro/env-typegen";
+import contract from "./env.contract.mjs";
+
+const report = validateEnv(contract, process.env);
+if (report.status === "fail") {
+  throw new Error(report.issues.map(({ message }) => message).join("\n"));
+}
+```
+
+### `ValidateEnvOptions`
+
+The third argument of `validateEnv`.
+
+```typescript
+type ValidateEnvOptions = {
+  source?: "process" | "file"; // Defaults to "process"
+  environment?: string; // Name in the report. Defaults to source
+  debugValues?: boolean; // Include the values that are not secret
+};
+```
+
+Use `"file"` for the raw values of an env file: undeclared variables and `${NAME}` references are then
+warnings.
 
 ## Plugins
 
@@ -291,8 +329,8 @@ type ValidationIssue = {
     | "ENV_EXTRA"
     | "ENV_INVALID_TYPE"
     | "ENV_INVALID_VALUE"
-    | "ENV_CONFLICT"
-    | "ENV_SECRET_EXPOSED";
+    | "ENV_SECRET_EXPOSED"
+    | "ENV_UNRESOLVED_REFERENCE";
   type: string; // The code in lower case, without ENV_
   severity: "error" | "warning";
   key: string;
@@ -300,6 +338,6 @@ type ValidationIssue = {
   message: string;
   expected?: { type: string }; // With min and max, or values, when the contract sets them
   receivedType?: string;
-  value: string | null; // null unless you pass --debug-values
+  value: string | null; // null unless you pass --debug-values and it is not a secret
 };
 ```
