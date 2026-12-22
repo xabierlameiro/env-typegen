@@ -1,6 +1,6 @@
 import { env } from "@/lib/env";
 
-export const APP_NAME = "env-typegen";
+export const APP_NAME = "dotenv-codegen";
 export const APP_DESCRIPTION =
   "Generate TypeScript types, Zod schemas, t3-env configs, and declaration files from your .env.example — in one command.";
 export const APP_VERSION = "0.1.0";
@@ -14,7 +14,7 @@ export const APP_LOCALE = "en";
 export const SITE_URL = new URL(env.NEXT_PUBLIC_APP_URL).origin;
 
 // External links
-export const GITHUB_URL = "https://github.com/xabierlameiro/env-typegen";
+export const GITHUB_URL = "https://github.com/xabierlameiro/dotenv-codegen";
 export const LINKEDIN_URL = "https://www.linkedin.com/in/xlameiro/";
 export const NPM_URL = "https://www.npmjs.com/package/dotenv-codegen";
 

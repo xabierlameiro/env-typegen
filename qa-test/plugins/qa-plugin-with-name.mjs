@@ -1,4 +1,4 @@
-/** @type {import('dotenv-codegen').EnvTypegenPlugin} */
+/** @type {import('dotenv-codegen').DotenvCodegenPlugin} */
 const plugin = {
   name: "qa-plugin",
   transformSource(input) {

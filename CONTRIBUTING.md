@@ -17,8 +17,8 @@ flow, is in [`packages/env-typegen/CONTRIBUTING.md`](packages/env-typegen/CONTRI
 Requires Node.js 22.18 or later and pnpm 10 or later.
 
 ```bash
-git clone https://github.com/xabierlameiro/env-typegen.git
-cd env-typegen
+git clone https://github.com/xabierlameiro/dotenv-codegen.git
+cd dotenv-codegen
 pnpm install
 ```
 
@@ -71,6 +71,6 @@ Pull requests are squash-merged, so the title follows the same format. It become
 
 ## Issues
 
-Use the [issue templates](https://github.com/xabierlameiro/env-typegen/issues/new/choose).
+Use the [issue templates](https://github.com/xabierlameiro/dotenv-codegen/issues/new/choose).
 Issues labelled `good first issue` are a good place to start. Report security problems
 privately, as described in [`SECURITY.md`](SECURITY.md).

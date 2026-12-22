@@ -20,7 +20,7 @@ const contract = (name: string) =>
   `export default { vars: [{ name: "${name}", expectedType: "string", required: true }] };`;
 
 beforeEach(async () => {
-  dir = await realpath(await mkdtemp(path.join(tmpdir(), "env-typegen-watch-")));
+  dir = await realpath(await mkdtemp(path.join(tmpdir(), "dotenv-codegen-watch-")));
   messages = [];
   vi.spyOn(console, "error").mockImplementation((text) => void messages.push(String(text)));
 });
@@ -121,10 +121,10 @@ describe("startWatch", () => {
     await write(".env.example", "FIRST=1\n");
     await start();
 
-    await write("env-typegen.config.mjs", "export default { inputs: 1 };");
+    await write("dotenv-codegen.config.mjs", "export default { inputs: 1 };");
     await waitForMessage("Did you mean `input`?");
     // The directory does not exist yet.
-    await write("env-typegen.config.mjs", 'export default { input: "later/other.env" };');
+    await write("dotenv-codegen.config.mjs", 'export default { input: "later/other.env" };');
     await waitForMessage("File not found");
     await mkdir(file("later"));
     await write("later/other.env", "OTHER=1\n");
@@ -132,7 +132,7 @@ describe("startWatch", () => {
     await write("later/other.env", "CHANGED=1\n");
     await waitForOutput("CHANGED");
 
-    await rm(file("env-typegen.config.mjs"));
+    await rm(file("dotenv-codegen.config.mjs"));
     await waitForOutput("FIRST");
   });
 
@@ -171,7 +171,7 @@ describe("startWatch", () => {
   });
 
   it("should notice a directory that is replaced", async () => {
-    await write("env-typegen.config.mjs", 'export default { input: "conf/a.env" };');
+    await write("dotenv-codegen.config.mjs", 'export default { input: "conf/a.env" };');
     await mkdir(file("conf"));
     await write("conf/a.env", "FIRST=1\n");
     await start();

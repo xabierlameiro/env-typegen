@@ -1,6 +1,6 @@
 # pnpm workspace configuration — monorepo root
 #
-# packages/*  : publishable library packages (env-typegen CLI/library)
+# packages/*  : publishable library packages (dotenv-codegen CLI/library)
 # apps/*      : applications (docs site — added in Phase 9)
 #
 # ignoredBuiltDependencies: suppresses noisy/failed postinstall scripts for packages

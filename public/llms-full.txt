@@ -1,8 +1,8 @@
-# env-typegen (extended LLM context)
+# dotenv-codegen (extended LLM context)
 
 ## One-line summary
 
-env-typegen turns `.env.example` into typed code artifacts and validates real environment sources against explicit contracts to prevent config drift.
+dotenv-codegen turns `.env.example` into typed code artifacts and validates real environment sources against explicit contracts to prevent config drift.
 
 ## Core value proposition
 
@@ -13,7 +13,7 @@ Most teams duplicate env definitions across:
 - runtime schemas
 - deployment environment checks
 
-env-typegen centralizes this workflow and provides both generation and validation.
+dotenv-codegen centralizes this workflow and provides both generation and validation.
 
 ## Capability model
 
@@ -54,31 +54,31 @@ Commands:
 ### Generate
 
 ```bash
-env-typegen --input .env.example --output env.generated.ts
-env-typegen -i .env.example -o env.generated.ts -f ts -f zod -f t3 -f declaration
-env-typegen -i .env.example -o env.generated.ts --watch
+dotenv-codegen --input .env.example --output env.generated.ts
+dotenv-codegen -i .env.example -o env.generated.ts -f ts -f zod -f t3 -f declaration
+dotenv-codegen -i .env.example -o env.generated.ts --watch
 ```
 
 ### Validate
 
 ```bash
-env-typegen check --env .env --contract env.contract.mjs
-env-typegen diff --targets .env,.env.example,.env.production --contract env.contract.mjs
+dotenv-codegen check --env .env --contract env.contract.mjs
+dotenv-codegen diff --targets .env,.env.example,.env.production --contract env.contract.mjs
 ```
 
 ### CI reporting
 
 ```bash
-env-typegen check --env .env --json --output-file reports/env-check.json
-env-typegen diff --targets .env,.env.staging,.env.production --json=pretty --output-file reports/env-drift.json
+dotenv-codegen check --env .env --json --output-file reports/env-check.json
+dotenv-codegen diff --targets .env,.env.staging,.env.production --json=pretty --output-file reports/env-drift.json
 ```
 
 ### Cloud snapshots
 
 ```bash
-env-typegen check --cloud-provider vercel --cloud-file vercel-env.json --contract env.contract.mjs
-env-typegen diff --cloud-provider cloudflare --cloud-file cloudflare-env.json --contract env.contract.mjs
-env-typegen check --cloud-provider aws --cloud-file aws-env.json --contract env.contract.mjs
+dotenv-codegen check --cloud-provider vercel --cloud-file vercel-env.json --contract env.contract.mjs
+dotenv-codegen diff --cloud-provider cloudflare --cloud-file cloudflare-env.json --contract env.contract.mjs
+dotenv-codegen check --cloud-provider aws --cloud-file aws-env.json --contract env.contract.mjs
 ```
 
 ## Typical workflows
@@ -136,7 +136,7 @@ Import from `dotenv-codegen`:
 - Undeclared variables are warnings. `--max-warnings 0` makes them fail.
 - `check --process-env` validates the variables of the process.
 - Paths in flags are resolved from the current working directory, and paths in the config file from its own directory.
-- If contract path is omitted, env-typegen auto-discovers:
+- If contract path is omitted, dotenv-codegen auto-discovers:
   - `env.contract.ts`, `.mts`, `.mjs` or `.js`
   - `.env.example`, `.env.example.local` or `.env`
 

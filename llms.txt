@@ -1,6 +1,6 @@
-# env-typegen
+# dotenv-codegen
 
-env-typegen is a CLI and library for generating typed environment artifacts from `.env.example` and enforcing contract-based environment validation in CI/CD.
+dotenv-codegen is a CLI and library for generating typed environment artifacts from `.env.example` and enforcing contract-based environment validation in CI/CD.
 
 ## What this project is for
 
@@ -39,13 +39,13 @@ env-typegen is a CLI and library for generating typed environment artifacts from
 
 ```bash
 # Generate outputs
-env-typegen --input .env.example --output env.generated.ts
+dotenv-codegen --input .env.example --output env.generated.ts
 
 # Validate one source
-env-typegen check --env .env --contract env.contract.mjs
+dotenv-codegen check --env .env --contract env.contract.mjs
 
 # Detect drift
-env-typegen diff --targets .env,.env.example,.env.production --contract env.contract.mjs
+dotenv-codegen diff --targets .env,.env.example,.env.production --contract env.contract.mjs
 ```
 
 ## API surface (library)

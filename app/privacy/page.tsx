@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Privacy policy and data handling practices",
   description:
-    "Learn how env-typegen handles website data, third-party integrations, and best practices for responsible security disclosure when reporting issues.",
+    "Learn how dotenv-codegen handles website data, third-party integrations, and best practices for responsible security disclosure when reporting issues.",
 };
 
 export default function PrivacyPage() {

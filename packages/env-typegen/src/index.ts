@@ -1,5 +1,5 @@
 /**
- * env-typegen — programmatic API
+ * dotenv-codegen — programmatic API
  *
  * Every export has a section in the API reference, and `tests/index.test.ts` pins the list.
  *
@@ -14,7 +14,7 @@
  */
 
 export { defineConfig, loadConfig } from "./config.js";
-export type { EnvTypegenConfig, GeneratorName } from "./config.js";
+export type { DotenvCodegenConfig, GeneratorName } from "./config.js";
 
 export { generateDeclaration } from "./generators/declaration-generator.js";
 export { generateT3Env } from "./generators/t3-generator.js";
@@ -30,7 +30,7 @@ export type { EnvVarType, ParsedEnvFile, ParsedEnvVar } from "./parser/types.js"
 export { runGenerate } from "./pipeline.js";
 export type { RunGenerateOptions } from "./pipeline.js";
 
-export type { EnvTypegenPlugin, PluginReference } from "./plugins.js";
+export type { DotenvCodegenPlugin, PluginReference } from "./plugins.js";
 export { validateEnv } from "./validation/engine.js";
 export type { ValidateEnvOptions } from "./validation/engine.js";
 export type { ValidationIssue, ValidationReport } from "./validation/types.js";

@@ -12,7 +12,7 @@ This page lists every export of `dotenv-codegen`.
 
 ### `runGenerate`
 
-Reads the contract, runs the generators and writes the files, like `env-typegen generate`.
+Reads the contract, runs the generators and writes the files, like `dotenv-codegen generate`.
 
 ```typescript
 import { runGenerate } from "dotenv-codegen";
@@ -201,7 +201,7 @@ const code = generateDeclaration(parsed);
 
 ### `defineConfig`
 
-Returns the object it receives. It gives you types and completion in `env-typegen.config.mjs`.
+Returns the object it receives. It gives you types and completion in `dotenv-codegen.config.mjs`.
 
 ```typescript
 import { defineConfig } from "dotenv-codegen";
@@ -211,14 +211,14 @@ export default defineConfig({ input: ".env.example", generators: ["zod"] });
 
 ### `loadConfig`
 
-Loads `env-typegen.config.ts`, `.mts`, `.mjs` or `.js` from a directory, by default the current one.
+Loads `dotenv-codegen.config.ts`, `.mts`, `.mjs` or `.js` from a directory, by default the current one.
 Returns `undefined` when there is none.
 
 ```typescript
 const config = await loadConfig("apps/web");
 ```
 
-### `EnvTypegenConfig`
+### `DotenvCodegenConfig`
 
 The [configuration object](/docs/configuration#options).
 
@@ -295,14 +295,14 @@ warnings.
 
 ## Plugins
 
-### `EnvTypegenPlugin`
+### `DotenvCodegenPlugin`
 
 An object with a `name` and any of `transformContract`, `transformSource` and `transformReport`. See
 [Plugin contract](/docs/configuration#plugin-contract).
 
 ### `PluginReference`
 
-What the `plugins` option accepts: a path to a module, or an `EnvTypegenPlugin`.
+What the `plugins` option accepts: a path to a module, or an `DotenvCodegenPlugin`.
 
 ### `ValidationReport`
 

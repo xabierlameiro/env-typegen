@@ -16,7 +16,7 @@ type Probe = {
   args?: string[];
 };
 
-/** One entry per key of `EnvTypegenConfig`: setting it must change what the command does. */
+/** One entry per key of `DotenvCodegenConfig`: setting it must change what the command does. */
 const PROBES: Record<string, Probe> = {
   input: { command: "generate", value: '"other.env"' },
   output: { command: "generate", value: '"custom.ts"' },
@@ -39,7 +39,7 @@ describe("configuration keys", () => {
   const originalCwd = process.cwd();
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "env-typegen-config-keys-"));
+    dir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-config-keys-"));
     const contract = (name: string) =>
       `export default { vars: [{ name: "${name}", expectedType: "string", required: true }] };\n`;
     await Promise.all([
@@ -81,7 +81,8 @@ describe("configuration keys", () => {
   }
 
   it("should have a probe for every key", () => {
-    const body = /export type EnvTypegenConfig = \{([\s\S]*?)\n\};/.exec(CONFIG_SOURCE)?.[1] ?? "";
+    const body =
+      /export type DotenvCodegenConfig = \{([\s\S]*?)\n\};/.exec(CONFIG_SOURCE)?.[1] ?? "";
     const keys = [...body.matchAll(/^ {2}(\w+)\??:/gm)].map(([, key]) => key);
     expect(keys.toSorted()).toEqual(Object.keys(PROBES).toSorted());
   });

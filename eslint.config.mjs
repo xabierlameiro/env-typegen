@@ -360,7 +360,7 @@ const eslintConfig = defineConfig([
     ".vercel/**",
     // Standalone Node.js MCP server scripts — not part of the Next.js app bundle
     ".agents/mcp/**",
-    // env-typegen package has its own eslint.config.mjs — exclude from root linting
+    // dotenv-codegen package has its own eslint.config.mjs — exclude from root linting
     "packages/env-typegen/**",
     // QA test fixtures, outputs, and scripts — not application code, not linted by root config
     "qa-test/**",

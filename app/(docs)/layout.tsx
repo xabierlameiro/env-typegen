@@ -12,7 +12,7 @@ export default function Layout({
     <DocsLayout
       tree={source.pageTree}
       nav={{
-        title: "env-typegen",
+        title: "dotenv-codegen",
         url: "/",
         // Keep the same background as the page — no distinct nav bar
         transparentMode: "top",

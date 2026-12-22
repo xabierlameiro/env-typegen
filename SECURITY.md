@@ -14,7 +14,7 @@ Security fixes are released for the latest minor version of `dotenv-codegen`.
 Do not open a public issue.
 
 Report it privately through
-[GitHub Security Advisories](https://github.com/xabierlameiro/env-typegen/security/advisories/new).
+[GitHub Security Advisories](https://github.com/xabierlameiro/dotenv-codegen/security/advisories/new).
 
 Include:
 

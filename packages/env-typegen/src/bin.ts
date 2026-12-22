@@ -10,7 +10,7 @@ if (problem === undefined) {
     process.exitCode = reportFailure(err, argv);
     process.exit();
   });
-  // `env-typegen check | head -1` closes stdout early, which is not a failure.
+  // `dotenv-codegen check | head -1` closes stdout early, which is not a failure.
   process.stdout.on("error", (err: NodeJS.ErrnoException) => {
     if (err.code !== "EPIPE") throw err;
   });

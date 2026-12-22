@@ -68,7 +68,7 @@ const securityHeaders = [
 ];
 
 const MIGRATION_GUIDE_URL =
-  "https://github.com/xabierlameiro/env-typegen/blob/main/packages/env-typegen/MIGRATION.md";
+  "https://github.com/xabierlameiro/dotenv-codegen/blob/main/packages/env-typegen/MIGRATION.md";
 
 // Pages about features that 0.4.0 removed.
 const removedDocs = [

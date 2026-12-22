@@ -17,7 +17,7 @@ describe("check and diff", () => {
   let stderr: string[];
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "env-typegen-validation-"));
+    dir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-validation-"));
     stdout = [];
     stderr = [];
     vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
@@ -136,7 +136,7 @@ describe("check and diff", () => {
         ".env.production": "PORT=1\n",
         "plugin.mjs": `export default { name: "p", transformContract: ({ vars }) => ({
           vars: [...vars, { name: "REGION", expectedType: "string", required: true }] }) };`,
-        "env-typegen.config.mjs": 'export default { plugins: ["./plugin.mjs"] };',
+        "dotenv-codegen.config.mjs": 'export default { plugins: ["./plugin.mjs"] };',
       });
       expect(codes(await report("check"))).toEqual(["ENV_MISSING .env:REGION"]);
       expect(codes(await report("diff"))).toHaveLength(2);
@@ -150,7 +150,7 @@ describe("check and diff", () => {
         "a.env": "PORT=1\n",
         "b.env": "PORT=1\n",
         ".env": "PORT=1\n",
-        "env-typegen.config.mjs": 'export default { input: ["a.env", "b.env"] };',
+        "dotenv-codegen.config.mjs": 'export default { input: ["a.env", "b.env"] };',
       });
       await expect(run("check")).rejects.toThrow("--input: a.env, b.env");
       await expect(run("diff")).rejects.toThrow("--input: a.env, b.env");
@@ -290,7 +290,7 @@ describe("check and diff", () => {
   it.each(["check", "diff"] as const)("should document %s in its help", async (command) => {
     expect(await run(command, "--help")).toBe(0);
     const help = stdout.join("\n");
-    expect(help).toContain(`Usage: env-typegen ${command}`);
+    expect(help).toContain(`Usage: dotenv-codegen ${command}`);
     expect(help).toContain("Exit codes:");
     expect(help).toContain("--max-warnings");
   });

@@ -36,7 +36,7 @@ const softwareJsonLd = {
     "Emit CI-friendly JSON reports",
   ],
   keywords:
-    "env-typegen, environment variables, zod, t3-env, typescript, ci validation, config drift detection",
+    "dotenv-codegen, environment variables, zod, t3-env, typescript, ci validation, config drift detection",
   offers: {
     "@type": "Offer",
     price: "0",
@@ -53,17 +53,17 @@ const softwareJsonLd = {
 
 const frequentlyAskedQuestions = [
   {
-    question: "How is env-typegen different from plain dotenv usage?",
+    question: "How is dotenv-codegen different from plain dotenv usage?",
     answer:
-      "dotenv loads values at runtime, but it does not enforce typed contracts or drift checks. env-typegen generates typed artifacts and adds validation commands that can be enforced in CI.",
+      "dotenv loads values at runtime, but it does not enforce typed contracts or drift checks. dotenv-codegen generates typed artifacts and adds validation commands that can be enforced in CI.",
   },
   {
-    question: "Can I use env-typegen without Next.js?",
+    question: "Can I use dotenv-codegen without Next.js?",
     answer:
       "Yes. The CLI and core generators work in any Node.js/TypeScript project. You can choose only the outputs you need, including TypeScript, Zod, declaration files, or t3-env configuration.",
   },
   {
-    question: "Can env-typegen validate cloud environment snapshots?",
+    question: "Can dotenv-codegen validate cloud environment snapshots?",
     answer:
       "Yes. Validation commands support cloud snapshot files from Vercel, Cloudflare, and AWS so teams can detect drift before deployment.",
   },
@@ -115,9 +115,9 @@ export default function HomePage() {
                 production-ready checks
               </h1>
               <p className="mx-auto max-w-3xl text-pretty text-lg text-muted-foreground sm:text-xl">
-                env-typegen generates TypeScript, Zod, t3-env, and declaration
-                outputs, then validates real environment sources with contract
-                checks, drift detection, and CI-friendly reports.
+                dotenv-codegen generates TypeScript, Zod, t3-env, and
+                declaration outputs, then validates real environment sources
+                with contract checks, drift detection, and CI-friendly reports.
               </p>
             </div>
 
@@ -209,7 +209,7 @@ export default function HomePage() {
               Built for teams that need reliable environments
             </h2>
             <p className="mt-3 text-sm leading-7 text-muted-foreground">
-              env-typegen is designed for teams that have moved beyond ad-hoc{" "}
+              dotenv-codegen is designed for teams that have moved beyond ad-hoc{" "}
               <code>.env</code> handling and need repeatable, reviewable, and
               typed environment contracts. Instead of relying on tribal
               knowledge and manual checks, you can generate strongly typed

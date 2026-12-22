@@ -8,5 +8,5 @@
 You can pass multiple formats:
 
 ```bash
-env-typegen -i .env.example -o env.generated.ts -f ts -f zod
+dotenv-codegen -i .env.example -o env.generated.ts -f ts -f zod
 ```

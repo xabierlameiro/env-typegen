@@ -3,9 +3,9 @@ import { GITHUB_URL, LINKEDIN_URL } from "@/lib/constants";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Contact and support for env-typegen users",
+  title: "Contact and support for dotenv-codegen users",
   description:
-    "Get help with env-typegen setup, validation workflows, and governance questions through GitHub issues, discussions, and private security reporting channels.",
+    "Get help with dotenv-codegen setup, validation workflows, and governance questions through GitHub issues, discussions, and private security reporting channels.",
 };
 
 export default function ContactPage() {
@@ -16,7 +16,9 @@ export default function ContactPage() {
         tabIndex={-1}
         className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-6 py-14 sm:px-10"
       >
-        <h1 className="text-3xl font-semibold tracking-tight">Contact & Support</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">
+          Contact & Support
+        </h1>
         <p className="text-sm leading-7 text-muted-foreground">
           If you need help with setup, validation output, or governance
           workflows, the fastest path is to use the project repository channels
@@ -62,10 +64,14 @@ export default function ContactPage() {
           </ul>
         </section>
         <section className="space-y-3">
-          <h2 className="text-xl font-semibold tracking-tight">Support channels</h2>
+          <h2 className="text-xl font-semibold tracking-tight">
+            Support channels
+          </h2>
           <div className="space-y-2 text-sm text-muted-foreground">
             <div className="rounded-lg border border-border bg-muted/30 p-4">
-              <h3 className="font-semibold text-foreground">GitHub Repository</h3>
+              <h3 className="font-semibold text-foreground">
+                GitHub Repository
+              </h3>
               <p className="mt-1">
                 The central hub for issues, discussions, documentation, and
                 source code.
@@ -80,7 +86,9 @@ export default function ContactPage() {
               </a>
             </div>
             <div className="rounded-lg border border-border bg-muted/30 p-4">
-              <h3 className="font-semibold text-foreground">Maintainer Profile</h3>
+              <h3 className="font-semibold text-foreground">
+                Maintainer Profile
+              </h3>
               <p className="mt-1">
                 Connect with the lead maintainer for collaboration, consulting,
                 or feature discussions.
@@ -97,7 +105,9 @@ export default function ContactPage() {
           </div>
         </section>
         <section className="space-y-3">
-          <h2 className="text-xl font-semibold tracking-tight">Response expectations</h2>
+          <h2 className="text-xl font-semibold tracking-tight">
+            Response expectations
+          </h2>
           <p className="text-sm leading-7 text-muted-foreground">
             This is a community-maintained open-source project. Responses may
             take a few days depending on availability. For urgent production
@@ -107,7 +117,9 @@ export default function ContactPage() {
             <li>
               Checking existing issues and discussions for similar problems.
             </li>
-            <li>Consulting the documentation and examples in the repository.</li>
+            <li>
+              Consulting the documentation and examples in the repository.
+            </li>
             <li>Reviewing the README for common patterns and workarounds.</li>
           </ul>
         </section>

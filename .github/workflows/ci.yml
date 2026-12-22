@@ -110,8 +110,8 @@ jobs:
           NEXT_PUBLIC_APP_URL: "http://localhost:3000"
         run: pnpm build
 
-  env-typegen-matrix:
-    name: env-typegen (Node ${{ matrix.node }}, ${{ matrix.os }})
+  dotenv-codegen-matrix:
+    name: dotenv-codegen (Node ${{ matrix.node }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
@@ -135,15 +135,15 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Lint env-typegen
+      - name: Lint dotenv-codegen
         if: runner.os == 'Linux'
         run: pnpm --filter dotenv-codegen lint
 
-      - name: Type-check env-typegen
+      - name: Type-check dotenv-codegen
         if: runner.os == 'Linux'
         run: pnpm --filter dotenv-codegen type-check
 
-      - name: Test env-typegen with coverage
+      - name: Test dotenv-codegen with coverage
         # Builds first. tests/package.test.ts installs what npm would publish in an empty project.
         run: pnpm --filter dotenv-codegen test:coverage
 
@@ -156,7 +156,7 @@ jobs:
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: packages/env-typegen/coverage/lcov.info
-          flags: env-typegen
+          flags: dotenv-codegen
           fail_ci_if_error: false
 
   generated-output:

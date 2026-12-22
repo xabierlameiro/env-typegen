@@ -2,5 +2,5 @@
 export function unsupportedNodeMessage(version: string): string | undefined {
   const [major = 0, minor = 0] = version.split(".").map(Number);
   if (major >= 24 || (major === 22 && minor >= 18)) return undefined;
-  return `env-typegen needs Node.js 22.18 or later, or 24 or later. This is ${version}.`;
+  return `dotenv-codegen needs Node.js 22.18 or later, or 24 or later. This is ${version}.`;
 }

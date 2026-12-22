@@ -35,7 +35,7 @@ export const metadata: Metadata = {
   description: APP_DESCRIPTION,
   metadataBase: new URL(SITE_URL),
   keywords: [
-    "env-typegen",
+    "dotenv-codegen",
     "env validation",
     "config drift detection",
     "environment validation",

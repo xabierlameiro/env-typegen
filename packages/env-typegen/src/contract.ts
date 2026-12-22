@@ -5,7 +5,7 @@ import type { InferenceRule } from "./inferrer/rules.js";
 import { MissingFileError } from "./errors.js";
 import { parseEnvFileContent } from "./parser/env-parser.js";
 import type { ParsedEnvFile } from "./parser/types.js";
-import { applyContractPlugins, type EnvTypegenPlugin } from "./plugins.js";
+import { applyContractPlugins, type DotenvCodegenPlugin } from "./plugins.js";
 import type { EnvContract, EnvContractEntry } from "./schema/schema-model.js";
 import { assertContractShape, validateContract } from "./schema/validate-contract.js";
 import { readEnvFile } from "./utils/file.js";
@@ -160,7 +160,7 @@ async function readContract(
 /** Reads a contract, applies the plugins and checks the result. */
 export async function readContractSource(
   source: ContractSource,
-  options: { plugins?: readonly EnvTypegenPlugin[]; inferenceRules?: InferenceRule[] } = {},
+  options: { plugins?: readonly DotenvCodegenPlugin[]; inferenceRules?: InferenceRule[] } = {},
 ): Promise<EnvContract> {
   const contract = applyContractPlugins(
     await readContract(source, options.inferenceRules),

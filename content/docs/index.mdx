@@ -1,9 +1,9 @@
 ---
 title: Overview
-description: env-typegen turns .env.example files into typed artifacts and checks real environments against a contract.
+description: dotenv-codegen turns .env.example files into typed artifacts and checks real environments against a contract.
 ---
 
-env-typegen generates code from your env file and checks your environments against it:
+dotenv-codegen generates code from your env file and checks your environments against it:
 
 - Generate typed artifacts from `.env.example`
 - Validate real environments against a contract
@@ -11,9 +11,9 @@ env-typegen generates code from your env file and checks your environments again
 - Fail CI with `check` and `diff`
 - Export JSON diagnostics for CI and automation
 
-## Why teams adopt env-typegen
+## Why teams adopt dotenv-codegen
 
-| Problem                                    | How env-typegen helps                                      |
+| Problem                                    | How dotenv-codegen helps                                   |
 | ------------------------------------------ | ---------------------------------------------------------- |
 | Manual env typing is repetitive            | Generates TypeScript, Zod, t3-env, and declaration outputs |
 | Runtime config drifts silently             | Validates sources with `check` and `diff`                  |
@@ -36,13 +36,13 @@ env-typegen generates code from your env file and checks your environments again
 
 ```bash
 pnpm add -D dotenv-codegen
-env-typegen --input .env.example --output env.generated.ts --format ts
+dotenv-codegen --input .env.example --output env.generated.ts --format ts
 
 # Validate one env source against a contract
-env-typegen check --env .env --contract env.contract.mjs
+dotenv-codegen check --env .env --contract env.contract.mjs
 
 # Compare two environments
-env-typegen diff --targets .env,.env.production --contract env.contract.mjs
+dotenv-codegen diff --targets .env,.env.production --contract env.contract.mjs
 ```
 
 ## Choose your path
@@ -65,7 +65,7 @@ env-typegen diff --targets .env,.env.production --contract env.contract.mjs
 
 ## FAQ
 
-### Is env-typegen only for Next.js projects?
+### Is dotenv-codegen only for Next.js projects?
 
 No. It works for any Node.js or TypeScript project. The `t3` generator is optional.
 

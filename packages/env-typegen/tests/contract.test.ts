@@ -15,7 +15,7 @@ import { validateContract } from "../src/schema/validate-contract.js";
 let dir: string;
 
 beforeEach(async () => {
-  dir = await mkdtemp(path.join(tmpdir(), "env-typegen-contract-"));
+  dir = await mkdtemp(path.join(tmpdir(), "dotenv-codegen-contract-"));
 });
 
 afterEach(async () => {

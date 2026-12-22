@@ -1,4 +1,4 @@
-# env-typegen
+# dotenv-codegen
 
 Generate TypeScript types, Zod schemas and t3-env config from `.env.example`, and fail CI when an
 environment drifts from it.
@@ -7,17 +7,17 @@ environment drifts from it.
 
 [![npm version](https://img.shields.io/npm/v/dotenv-codegen)](https://www.npmjs.com/package/dotenv-codegen)
 [![npm downloads](https://img.shields.io/npm/dm/dotenv-codegen)](https://www.npmjs.com/package/dotenv-codegen)
-[![CI](https://github.com/xabierlameiro/env-typegen/actions/workflows/ci.yml/badge.svg)](https://github.com/xabierlameiro/env-typegen/actions/workflows/ci.yml)
-[![GitHub stars](https://img.shields.io/github/stars/xabierlameiro/env-typegen?style=social)](https://github.com/xabierlameiro/env-typegen/stargazers)
+[![CI](https://github.com/xabierlameiro/dotenv-codegen/actions/workflows/ci.yml/badge.svg)](https://github.com/xabierlameiro/dotenv-codegen/actions/workflows/ci.yml)
+[![GitHub stars](https://img.shields.io/github/stars/xabierlameiro/dotenv-codegen?style=social)](https://github.com/xabierlameiro/dotenv-codegen/stargazers)
 [![Maintainer](https://img.shields.io/badge/maintainer-xabierlameiro-0ea5e9)](https://github.com/xabierlameiro)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-## Why env-typegen
+## Why dotenv-codegen
 
 Teams often keep `.env.example`, runtime validation, and TypeScript types in separate places.
 That creates drift, hidden deploy risk, and repetitive maintenance.
 
-`env-typegen` solves this by:
+`dotenv-codegen` solves this by:
 
 - generating typed outputs from `.env.example`
 - validating real sources against explicit contracts
@@ -78,9 +78,9 @@ npx dotenv-codegen check --env .env --contract env.contract.mjs --json --output-
 - Detect deployment drift between staging and production.
 - Keep TypeScript, Zod, and runtime env configuration in sync.
 
-## Comparison: manual approach vs env-typegen
+## Comparison: manual approach vs dotenv-codegen
 
-| Scenario               | Manual approach              | env-typegen                   |
+| Scenario               | Manual approach              | dotenv-codegen                |
 | ---------------------- | ---------------------------- | ----------------------------- |
 | Keep env types updated | Hand-maintained, error-prone | Generated from `.env.example` |
 | Runtime checks         | Ad-hoc or inconsistent       | Contract-first commands       |
@@ -104,7 +104,7 @@ npx dotenv-codegen check --env .env --contract env.contract.mjs --json --output-
 ## Trust signals
 
 - Maintained by [@xabierlameiro](https://github.com/xabierlameiro)
-- CI status is public in [`ci.yml`](https://github.com/xabierlameiro/env-typegen/actions/workflows/ci.yml)
+- CI status is public in [`ci.yml`](https://github.com/xabierlameiro/dotenv-codegen/actions/workflows/ci.yml)
 - Security disclosure process in [`SECURITY.md`](SECURITY.md)
 - Contribution workflow in [`CONTRIBUTING.md`](CONTRIBUTING.md)
 

@@ -1,11 +1,11 @@
 ---
 title: Configuration
-description: Configure env-typegen with a config file, command flags and plugins.
+description: Configure dotenv-codegen with a config file, command flags and plugins.
 ---
 
 ## Config file
 
-Create `env-typegen.config.mjs` at your project root:
+Create `dotenv-codegen.config.mjs` at your project root:
 
 ```typescript
 import { defineConfig } from "dotenv-codegen";
@@ -20,7 +20,7 @@ export default defineConfig({
 });
 ```
 
-`env-typegen.config.ts`, `.mts`, `.mjs` and `.js` are searched in that order. TypeScript files need
+`dotenv-codegen.config.ts`, `.mts`, `.mjs` and `.js` are searched in that order. TypeScript files need
 Node.js 22.18 or later, which removes the types on its own. Use only types in them: no `enum`.
 
 ## Options
@@ -38,7 +38,7 @@ Node.js 22.18 or later, which removes the types on its own. Use only types in th
 
 Every option is optional. An unknown one or a value of the wrong type is an error, also when a previous
 version had it. The
-[migration guide](https://github.com/xabierlameiro/env-typegen/blob/main/packages/env-typegen/MIGRATION.md)
+[migration guide](https://github.com/xabierlameiro/dotenv-codegen/blob/main/packages/env-typegen/MIGRATION.md)
 says what to do with each.
 
 ### Formatting
@@ -114,7 +114,7 @@ Every flag is in the [CLI reference](/docs/cli). Flags win over the configuratio
 
 ## Plugin contract
 
-Plugins are plain ESM modules with a default export matching the `EnvTypegenPlugin` shape:
+Plugins are plain ESM modules with a default export matching the `DotenvCodegenPlugin` shape:
 
 ```typescript
 export default {
@@ -147,7 +147,7 @@ export default {
 Register plugins via CLI or config file:
 
 ```bash
-env-typegen check --env .env --contract env.contract.mjs --plugin ./plugins/my-plugin.mjs
+dotenv-codegen check --env .env --contract env.contract.mjs --plugin ./plugins/my-plugin.mjs
 ```
 
 ```typescript
@@ -171,7 +171,7 @@ export default defineConfig({
 
 ## FAQ
 
-### Should I always commit `env-typegen.config.mjs`?
+### Should I always commit `dotenv-codegen.config.mjs`?
 
 Yes for team consistency. It centralizes defaults and reduces CI/local mismatch.
 

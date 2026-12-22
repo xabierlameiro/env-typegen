@@ -247,7 +247,7 @@ export function reportFailure(err: unknown, argv: readonly string[]): number {
     const mode = argv.includes("--json=pretty") ? "pretty" : "compact";
     process.stdout.write(toJson({ schemaVersion: 1, status: "error", error: { message } }, mode));
   } else if (isGithubReporter(argv)) {
-    const annotation = { severity: "error", title: "env-typegen", message } as const;
+    const annotation = { severity: "error", title: "dotenv-codegen", message } as const;
     process.stdout.write(`${toWorkflowCommand(annotation, process.cwd())}\n`);
   }
   return err instanceof ProblemError ? EXIT.problems : EXIT.failure;

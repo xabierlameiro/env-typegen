@@ -21,13 +21,13 @@
     "developer-tools",
     "type-inference"
   ],
-  "homepage": "https://github.com/xabierlameiro/env-typegen",
+  "homepage": "https://github.com/xabierlameiro/dotenv-codegen",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/xabierlameiro/env-typegen.git"
+    "url": "git+https://github.com/xabierlameiro/dotenv-codegen.git"
   },
   "bugs": {
-    "url": "https://github.com/xabierlameiro/env-typegen/issues"
+    "url": "https://github.com/xabierlameiro/dotenv-codegen/issues"
   },
   "license": "MIT",
   "author": "xlameiro",
@@ -36,7 +36,7 @@
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
-    "env-typegen": "dist/cli.js"
+    "dotenv-codegen": "dist/cli.js"
   },
   "exports": {
     ".": {

@@ -1,4 +1,4 @@
-# Contributing to env-typegen
+# Contributing to dotenv-codegen
 
 Thank you for your interest in contributing! This document covers everything you need to get started.
 
@@ -24,8 +24,8 @@ This project follows the [Contributor Covenant](./CODE_OF_CONDUCT.md). By partic
 
 1. **Clone** the repository:
    ```bash
-   git clone https://github.com/xabierlameiro/env-typegen.git
-   cd env-typegen
+   git clone https://github.com/xabierlameiro/dotenv-codegen.git
+   cd dotenv-codegen
    ```
 2. **Install dependencies** (requires Node.js ≥ 22 and pnpm ≥ 10):
    ```bash
@@ -85,10 +85,10 @@ Examples: `feat/array-input`, `fix/t3-description-escape`, `docs/api-examples`
 Follow [Conventional Commits](https://www.conventionalcommits.org/):
 
 ```
-feat(env-typegen): add array input support
-fix(env-typegen): escape double-quotes in t3 descriptions
-docs(env-typegen): fix package name in api.md
-test(env-typegen): add loadConfig unit tests
+feat(dotenv-codegen): add array input support
+fix(dotenv-codegen): escape double-quotes in t3 descriptions
+docs(dotenv-codegen): fix package name in api.md
+test(dotenv-codegen): add loadConfig unit tests
 ```
 
 ### Tests

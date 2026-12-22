@@ -46,7 +46,7 @@ function sizeOf(folder: string): number {
 }
 
 beforeAll(() => {
-  dir = mkdtempSync(path.join(tmpdir(), "env-typegen-package-"));
+  dir = mkdtempSync(path.join(tmpdir(), "dotenv-codegen-package-"));
   rmSync(TARBALLS, { recursive: true, force: true });
   mkdirSync(TARBALLS, { recursive: true });
   const packed = run("npm pack --pack-destination node_modules/.package-test", ROOT);
@@ -79,18 +79,18 @@ describe("published package", () => {
       expect(files).toContain(name);
     }
     const schema = run(`node -p "require('dotenv-codegen/schemas/report.v1.json').title"`);
-    expect(schema).toMatchObject({ status: 0, stdout: "env-typegen report\n" });
+    expect(schema).toMatchObject({ status: 0, stdout: "dotenv-codegen report\n" });
   });
 
   it.each([
-    [0, "npx --no-install env-typegen --version"],
-    [0, "npx --no-install env-typegen -f ts -f zod -f t3 -f declaration"],
-    [0, "npx --no-install env-typegen -f ts -f zod -f t3 -f declaration --check"],
-    [1, "npx --no-install env-typegen --check -o missing.ts"],
-    [0, "npx --no-install env-typegen check"],
-    [1, "npx --no-install env-typegen check --env .env.bad"],
-    [1, "npx --no-install env-typegen diff --targets .env,.env.bad"],
-    [2, "npx --no-install env-typegen doctor"],
+    [0, "npx --no-install dotenv-codegen --version"],
+    [0, "npx --no-install dotenv-codegen -f ts -f zod -f t3 -f declaration"],
+    [0, "npx --no-install dotenv-codegen -f ts -f zod -f t3 -f declaration --check"],
+    [1, "npx --no-install dotenv-codegen --check -o missing.ts"],
+    [0, "npx --no-install dotenv-codegen check"],
+    [1, "npx --no-install dotenv-codegen check --env .env.bad"],
+    [1, "npx --no-install dotenv-codegen diff --targets .env,.env.bad"],
+    [2, "npx --no-install dotenv-codegen doctor"],
   ])("should exit with %i: %s", { timeout: 30_000 }, (status, command) => {
     const result = run(command);
     expect(result.status, result.stderr).toBe(status);
