@@ -24,8 +24,8 @@ This project follows the [Contributor Covenant](./CODE_OF_CONDUCT.md). By partic
 
 1. **Clone** the repository:
    ```bash
-   git clone https://github.com/xabierlameiro/env-typegen.git
-   cd env-typegen
+   git clone https://github.com/xabierlameiro/dotenv-codegen.git
+   cd dotenv-codegen
    ```
 2. **Install dependencies** (requires Node.js ≥ 22 and pnpm ≥ 10):
    ```bash

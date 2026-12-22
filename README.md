@@ -7,8 +7,8 @@ environment drifts from it.
 
 [![npm version](https://img.shields.io/npm/v/dotenv-codegen)](https://www.npmjs.com/package/dotenv-codegen)
 [![npm downloads](https://img.shields.io/npm/dm/dotenv-codegen)](https://www.npmjs.com/package/dotenv-codegen)
-[![CI](https://github.com/xabierlameiro/env-typegen/actions/workflows/ci.yml/badge.svg)](https://github.com/xabierlameiro/env-typegen/actions/workflows/ci.yml)
-[![GitHub stars](https://img.shields.io/github/stars/xabierlameiro/env-typegen?style=social)](https://github.com/xabierlameiro/env-typegen/stargazers)
+[![CI](https://github.com/xabierlameiro/dotenv-codegen/actions/workflows/ci.yml/badge.svg)](https://github.com/xabierlameiro/dotenv-codegen/actions/workflows/ci.yml)
+[![GitHub stars](https://img.shields.io/github/stars/xabierlameiro/dotenv-codegen?style=social)](https://github.com/xabierlameiro/dotenv-codegen/stargazers)
 [![Maintainer](https://img.shields.io/badge/maintainer-xabierlameiro-0ea5e9)](https://github.com/xabierlameiro)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -104,7 +104,7 @@ npx dotenv-codegen check --env .env --contract env.contract.mjs --json --output-
 ## Trust signals
 
 - Maintained by [@xabierlameiro](https://github.com/xabierlameiro)
-- CI status is public in [`ci.yml`](https://github.com/xabierlameiro/env-typegen/actions/workflows/ci.yml)
+- CI status is public in [`ci.yml`](https://github.com/xabierlameiro/dotenv-codegen/actions/workflows/ci.yml)
 - Security disclosure process in [`SECURITY.md`](SECURITY.md)
 - Contribution workflow in [`CONTRIBUTING.md`](CONTRIBUTING.md)
 

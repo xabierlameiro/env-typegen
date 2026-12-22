@@ -144,7 +144,7 @@ env-typegen stops with an error that names these keys if your configuration stil
 ### API
 
 The package exports only what the
-[API reference](https://github.com/xabierlameiro/env-typegen/blob/main/content/docs/api.mdx)
+[API reference](https://github.com/xabierlameiro/dotenv-codegen/blob/main/content/docs/api.mdx)
 documents.
 
 | Removed                                                                                           | Use instead                                                                       |

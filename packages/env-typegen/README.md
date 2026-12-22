@@ -166,7 +166,7 @@ npx dotenv-codegen check --env .env --json=pretty --output-file reports/env-chec
 Both exit with code `1` when they find an error, so either can block a merge.
 
 Upgrading from 0.3? `verify`, `doctor`, `pull` and the `sync-*` commands were removed. See the
-[migration guide](https://github.com/xabierlameiro/env-typegen/blob/main/packages/env-typegen/MIGRATION.md).
+[migration guide](https://github.com/xabierlameiro/dotenv-codegen/blob/main/packages/env-typegen/MIGRATION.md).
 
 Variables that the contract does not declare are warnings. Use `--max-warnings 0` to fail on them.
 
@@ -207,7 +207,7 @@ import { generateZodSchema, parseEnvFile } from "dotenv-codegen";
 const schema = generateZodSchema(parseEnvFile(".env.example"));
 ```
 
-The [API reference](https://github.com/xabierlameiro/env-typegen/blob/main/content/docs/api.mdx)
+The [API reference](https://github.com/xabierlameiro/dotenv-codegen/blob/main/content/docs/api.mdx)
 lists every export.
 
 ## Typical adoption path
@@ -233,16 +233,16 @@ Yes. It is deduced from `.env.example` and its annotations. A contract file also
 
 ## Docs and references
 
-- Website docs source: [`/content/docs`](https://github.com/xabierlameiro/env-typegen/tree/main/content/docs)
-- Package docs index: [`/packages/env-typegen/docs`](https://github.com/xabierlameiro/env-typegen/tree/main/packages/env-typegen/docs)
-- Migration guide: [`MIGRATION.md`](https://github.com/xabierlameiro/env-typegen/blob/main/packages/env-typegen/MIGRATION.md)
+- Website docs source: [`/content/docs`](https://github.com/xabierlameiro/dotenv-codegen/tree/main/content/docs)
+- Package docs index: [`/packages/env-typegen/docs`](https://github.com/xabierlameiro/dotenv-codegen/tree/main/packages/env-typegen/docs)
+- Migration guide: [`MIGRATION.md`](https://github.com/xabierlameiro/dotenv-codegen/blob/main/packages/env-typegen/MIGRATION.md)
 - Changelog: [`CHANGELOG.md`](./CHANGELOG.md)
 
 ## Trust signals
 
 - Maintained by [@xabierlameiro](https://github.com/xabierlameiro)
-- Security policy: [`SECURITY.md`](https://github.com/xabierlameiro/env-typegen/blob/main/SECURITY.md)
-- Contribution guide: [`CONTRIBUTING.md`](https://github.com/xabierlameiro/env-typegen/blob/main/CONTRIBUTING.md)
+- Security policy: [`SECURITY.md`](https://github.com/xabierlameiro/dotenv-codegen/blob/main/SECURITY.md)
+- Contribution guide: [`CONTRIBUTING.md`](https://github.com/xabierlameiro/dotenv-codegen/blob/main/CONTRIBUTING.md)
 - Published releases: [npm package page](https://www.npmjs.com/package/dotenv-codegen)
 
 ## Status

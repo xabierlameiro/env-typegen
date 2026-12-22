@@ -1,5 +1,5 @@
 const MIGRATION_GUIDE_URL =
-  "https://github.com/xabierlameiro/env-typegen/blob/main/packages/env-typegen/MIGRATION.md";
+  "https://github.com/xabierlameiro/dotenv-codegen/blob/main/packages/env-typegen/MIGRATION.md";
 
 type Removal = {
   /** Version that stopped supporting it. */

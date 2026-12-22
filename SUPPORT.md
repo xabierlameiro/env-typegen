@@ -4,9 +4,9 @@ Thanks for using **env-typegen**.
 
 ## Where to get help
 
-- **Questions and usage help**: [GitHub Discussions](https://github.com/xabierlameiro/env-typegen/discussions)
-- **Bug reports**: [Open a bug report](https://github.com/xabierlameiro/env-typegen/issues/new?template=bug-report.yml)
-- **Feature requests**: [Open a feature request](https://github.com/xabierlameiro/env-typegen/issues/new?template=feature-request.yml)
+- **Questions and usage help**: [GitHub Discussions](https://github.com/xabierlameiro/dotenv-codegen/discussions)
+- **Bug reports**: [Open a bug report](https://github.com/xabierlameiro/dotenv-codegen/issues/new?template=bug-report.yml)
+- **Feature requests**: [Open a feature request](https://github.com/xabierlameiro/dotenv-codegen/issues/new?template=feature-request.yml)
 
 ## Security issues
 
