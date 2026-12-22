@@ -89,7 +89,7 @@ in them: no `enum`. If your Node.js does not support it, rename the file to `.mj
 
 ## Where the contract comes from
 
-`generate`, `check` and `diff` use the first of these that exists, and print which one it was unless you use `--silent`:
+`generate`, `check` and `diff` use the first of these that exists, and print which one it was:
 
 1. `--contract`
 2. `--input`
@@ -149,7 +149,8 @@ neither is an optional variable that only one of them has.
 | `ENV_EXTRA`                | warning  | A file has a variable that the contract does not |
 | `ENV_UNRESOLVED_REFERENCE` | warning  | The value has a `${NAME}` reference              |
 
-Errors exit with code `1`. Warnings do not, unless there are more than `--max-warnings`:
+Errors exit with code `1`, and a command that cannot run with `2`. Warnings do not count, unless there are
+more than `--max-warnings`:
 
 ```bash
 env-typegen check --max-warnings 0
@@ -164,6 +165,8 @@ env-typegen check --env .env --json
 # Pretty JSON + file output
 env-typegen check --env .env --json=pretty --output-file reports/env-check.json
 ```
+
+The [CLI reference](/docs/cli#json) describes the format, and the annotations for GitHub Actions.
 
 ## Cloud snapshot sources
 

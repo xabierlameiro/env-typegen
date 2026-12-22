@@ -130,6 +130,9 @@ Import from `@xlameiro/env-typegen`:
 ## Important semantics
 
 - `generate`, `check` and `diff` use the same contract, and accept the same values.
+- Exit codes: `0` no problems, `1` problems found, `2` the command could not run.
+- Results go to stdout and messages to stderr. `--json` follows `schemas/report.v1.json`.
+- `--reporter github` prints annotations for GitHub Actions.
 - Undeclared variables are warnings. `--max-warnings 0` makes them fail.
 - `check --process-env` validates the variables of the process.
 - Paths in flags are resolved from the current working directory, and paths in the config file from its own directory.
@@ -146,6 +149,7 @@ Import from `@xlameiro/env-typegen`:
   - `content/docs/getting-started.mdx`
   - `content/docs/validation.mdx`
   - `content/docs/generators.mdx`
+  - `content/docs/cli.mdx`
   - `content/docs/configuration.mdx`
   - `content/docs/api.mdx`
 - Docs navigation: `content/docs/meta.json`
@@ -157,7 +161,7 @@ If the user asks about:
 - "how to start" -> `getting-started.mdx`
 - "contract validation" / "drift" -> `validation.mdx`
 - "which generator should I use" -> `generators.mdx`
-- "CLI flags and defaults" -> `configuration.mdx`
+- "CLI flags and defaults" -> `cli.mdx`
 - "library API" / "programmatic use" -> `api.mdx`
 
 ## Non-goals

@@ -193,8 +193,67 @@ describe("TypeScript contract and configuration", () => {
 
   it("should explain what to do when it is disabled", () => {
     const { status, stderr } = run(["--no-experimental-strip-types"], "check");
-    expect(status).toBe(1);
+    expect(status).toBe(2);
     expect(stderr).toContain("TypeScript support is disabled");
     expect(stderr).toContain(".mjs");
+  });
+});
+
+describe("process of the built CLI", () => {
+  let dir: string;
+
+  beforeAll(async () => {
+    dir = await mkdtemp(path.join(tmpdir(), "env-typegen-int-exit-"));
+    await writeFile(path.join(dir, ".env.example"), "PORT=3000\n");
+    await writeFile(path.join(dir, ".env"), "PORT=x\nPORT=y\n");
+    await writeFile(
+      path.join(dir, "late.mjs"),
+      "setTimeout(() => { throw new Error('late'); });\n" +
+        "await new Promise((resolve) => setTimeout(resolve, 200));\nexport default { vars: [] };\n",
+    );
+    await writeFile(path.join(dir, "hang.mjs"), "await new Promise(() => {});\n");
+    const extras = Array.from({ length: 5000 }, (_, index) => `VARIABLE_${index}=abc`);
+    await writeFile(path.join(dir, "large.env"), ["PORT=1", ...extras].join("\n"));
+  });
+
+  afterAll(async () => rm(dir, { recursive: true, force: true }));
+
+  const run = (...args: string[]) =>
+    spawnSync("node", [DIST_CLI, ...args], { cwd: dir, encoding: "utf8" });
+
+  it.each([
+    [0, ["--stdout"]],
+    [1, ["check"]],
+    [2, ["check", "--bogus"]],
+    [2, ["check", "--contract", "late.mjs"]],
+    [2, ["--check", "--watch"]],
+    [2, ["check", "--contract", "hang.mjs"]],
+  ])("should exit with %i for %j", (status, args) => {
+    expect(run(...args).status).toBe(status);
+  });
+
+  it("should not fail when the reader closes the pipe", () => {
+    const command = 'node "$0" check --env large.env | head -1; exit "${PIPESTATUS[0]}"';
+    const { status, stderr } = spawnSync("bash", ["-c", command, DIST_CLI], {
+      cwd: dir,
+      encoding: "utf8",
+    });
+    expect(status).toBe(0);
+    expect(stderr).not.toContain("EPIPE");
+  });
+
+  it("should keep the warnings out of the JSON", () => {
+    const { stdout, stderr } = run("check", "--json");
+    expect(JSON.parse(stdout)).toMatchObject({ status: "fail" });
+    expect(stderr).toContain("ENV_DUPLICATE");
+  });
+
+  it("should refuse an old Node.js before loading anything", () => {
+    const setup =
+      'data:text/javascript,Object.defineProperty(process.versions,"node",{value:"22.13.0"})';
+    const old = spawnSync("node", ["--import", setup, DIST_CLI], { cwd: dir, encoding: "utf8" });
+    expect(old.status).toBe(2);
+    expect(old.stderr.trim().split("\n")).toHaveLength(1);
+    expect(old.stderr).toContain("22.18");
   });
 });

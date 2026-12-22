@@ -1,0 +1,146 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/xabierlameiro/env-typegen/main/packages/env-typegen/schemas/report.v1.json",
+  "title": "env-typegen report",
+  "description": "What check, diff and generate --check print with --json.",
+  "oneOf": [
+    { "$ref": "#/definitions/validationReport" },
+    { "$ref": "#/definitions/syncReport" },
+    { "$ref": "#/definitions/errorReport" }
+  ],
+  "definitions": {
+    "count": { "type": "integer", "minimum": 0 },
+    "names": { "type": "array", "items": { "type": "string" } },
+    "validationReport": {
+      "description": "Result of check and diff.",
+      "type": "object",
+      "required": ["schemaVersion", "status", "summary", "issues", "meta"],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "status": { "enum": ["ok", "fail"] },
+        "summary": {
+          "type": "object",
+          "required": ["errors", "warnings", "total"],
+          "properties": {
+            "errors": { "$ref": "#/definitions/count" },
+            "warnings": { "$ref": "#/definitions/count" },
+            "total": { "$ref": "#/definitions/count" }
+          }
+        },
+        "issues": { "type": "array", "items": { "$ref": "#/definitions/issue" } },
+        "meta": {
+          "type": "object",
+          "required": ["env", "timestamp"],
+          "properties": {
+            "env": { "type": "string" },
+            "timestamp": { "type": "string" }
+          }
+        },
+        "recommendations": { "$ref": "#/definitions/names" }
+      }
+    },
+    "issue": {
+      "type": "object",
+      "required": ["code", "type", "severity", "key", "environment", "message", "value"],
+      "properties": {
+        "code": {
+          "enum": [
+            "ENV_MISSING",
+            "ENV_EXTRA",
+            "ENV_INVALID_TYPE",
+            "ENV_INVALID_VALUE",
+            "ENV_SECRET_EXPOSED",
+            "ENV_UNRESOLVED_REFERENCE"
+          ]
+        },
+        "type": {
+          "enum": [
+            "missing",
+            "extra",
+            "invalid_type",
+            "invalid_value",
+            "secret_exposed",
+            "unresolved_reference"
+          ]
+        },
+        "severity": { "enum": ["error", "warning"] },
+        "key": { "description": "Name of the variable.", "type": "string" },
+        "environment": { "type": "string" },
+        "message": { "type": "string" },
+        "expected": {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": {
+              "enum": [
+                "string",
+                "number",
+                "boolean",
+                "enum",
+                "url",
+                "email",
+                "json",
+                "semver",
+                "unknown"
+              ]
+            },
+            "min": { "type": "number" },
+            "max": { "type": "number" },
+            "values": { "$ref": "#/definitions/names" }
+          }
+        },
+        "receivedType": { "type": "string" },
+        "file": {
+          "description": "Env file that sets the variable, relative to the current directory.",
+          "type": "string"
+        },
+        "line": { "type": "integer", "minimum": 1 },
+        "value": {
+          "description": "Always null without --debug-values, and always null for a secret.",
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "syncReport": {
+      "description": "Result of generate --check.",
+      "type": "object",
+      "required": ["schemaVersion", "status", "files"],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "status": { "enum": ["ok", "fail"] },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "status", "added", "removed", "changed"],
+            "properties": {
+              "path": { "type": "string" },
+              "status": { "enum": ["ok", "missing", "outdated"] },
+              "added": { "$ref": "#/definitions/names" },
+              "removed": { "$ref": "#/definitions/names" },
+              "changed": { "$ref": "#/definitions/names" }
+            }
+          }
+        },
+        "fix": {
+          "description": "Command that updates the files, when status is fail.",
+          "type": "string"
+        }
+      }
+    },
+    "errorReport": {
+      "description": "The command could not finish.",
+      "type": "object",
+      "required": ["schemaVersion", "status", "error"],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "status": { "const": "error" },
+        "error": {
+          "type": "object",
+          "required": ["message"],
+          "properties": { "message": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

@@ -1,20 +1,5 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import path from "node:path";
-
+import { emitReport, type OutputOptions } from "../output.js";
 import type { ValidationIssue, ValidationReport } from "./types.js";
-
-type JsonOutputMode = "off" | "compact" | "pretty";
-
-type EmitValidationReportOptions = {
-  report: ValidationReport;
-  jsonMode: JsonOutputMode;
-  outputFile?: string;
-};
-
-function toJsonString(report: ValidationReport, mode: JsonOutputMode): string {
-  if (mode === "pretty") return `${JSON.stringify(report, null, 2)}\n`;
-  return `${JSON.stringify(report)}\n`;
-}
 
 function formatIssue(issue: ValidationIssue): string {
   const expected = issue.expected === undefined ? "" : ` expected=${issue.expected.type}`;
@@ -22,43 +7,39 @@ function formatIssue(issue: ValidationIssue): string {
   return `${issue.severity.toUpperCase()} [${issue.code}] ${issue.environment}:${issue.key} ${issue.message}${expected}${received}`;
 }
 
+function formatStatus({ status, summary }: ValidationReport): string {
+  return `Status: ${status.toUpperCase()} (errors=${summary.errors}, warnings=${summary.warnings}, total=${summary.total})`;
+}
+
 function formatHumanReport(report: ValidationReport): string {
-  const lines: string[] = [];
-  lines.push(
-    `Status: ${report.status.toUpperCase()} (errors=${report.summary.errors}, warnings=${report.summary.warnings}, total=${report.summary.total})`,
-  );
+  const lines = [formatStatus(report)];
   if (report.issues.length > 0) {
-    lines.push("", "Issues:");
-    for (const issue of report.issues) {
-      lines.push(`- ${formatIssue(issue)}`);
-    }
+    lines.push("", "Issues:", ...report.issues.map((issue) => `- ${formatIssue(issue)}`));
   }
   if (report.recommendations !== undefined && report.recommendations.length > 0) {
-    lines.push("", "Recommendations:");
-    for (const recommendation of report.recommendations) {
-      lines.push(`- ${recommendation}`);
-    }
+    lines.push("", "Recommendations:", ...report.recommendations.map((item) => `- ${item}`));
   }
   return `${lines.join("\n")}\n`;
 }
 
-async function persistJsonOutput(outputFile: string, report: ValidationReport): Promise<void> {
-  const resolvedPath = path.resolve(outputFile);
-  await mkdir(path.dirname(resolvedPath), { recursive: true });
-  await writeFile(resolvedPath, `${JSON.stringify(report, null, 2)}\n`, "utf8");
-}
-
-export async function emitValidationReport(options: EmitValidationReportOptions): Promise<void> {
-  const { report, outputFile, jsonMode } = options;
-
-  if (outputFile !== undefined) {
-    await persistJsonOutput(outputFile, report);
-  }
-
-  if (jsonMode === "off") {
-    process.stdout.write(formatHumanReport(report));
-    return;
-  }
-
-  process.stdout.write(toJsonString(report, jsonMode));
+export async function emitValidationReport({
+  report,
+  ...options
+}: OutputOptions & { report: ValidationReport }): Promise<void> {
+  await emitReport(
+    report,
+    {
+      text: () => formatHumanReport(report),
+      summary: () => formatStatus(report),
+      annotations: () =>
+        report.issues.map(({ severity, code, message, environment, file, line }) => ({
+          severity,
+          title: code,
+          message: file === undefined ? `${environment}: ${message}` : message,
+          file,
+          line,
+        })),
+    },
+    options,
+  );
 }

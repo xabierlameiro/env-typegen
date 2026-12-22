@@ -208,7 +208,7 @@ describe("runCli", () => {
     expect(output).toContain("--no-format");
     expect(output).toContain("--watch");
     expect(output).toContain("--mode");
-    expect(output).toContain("Subcommands:");
+    expect(output).toContain("Commands:");
     expect(output).toContain("check");
     expect(output).toContain("diff");
   });
@@ -351,7 +351,7 @@ describe("runCli", () => {
     const inputPath = path.join(dir, ".env.example");
     await writeFile(inputPath, "APP_NAME=my-app\n");
     const outputPath = path.join(dir, "out.ts");
-    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
     await runCli(["--input", inputPath, "--output", outputPath, "--silent"]);
 
@@ -365,16 +365,16 @@ describe("runCli", () => {
     await runCli(["--help"]);
 
     const output = spy.mock.calls.map((c) => String(c[0])).join("\n");
-    expect(output).toContain("ts|zod|t3|declaration");
+    expect(output).toContain("ts, zod, t3 or declaration");
   });
 
-  it("should document zero-arg usage in --help", async () => {
+  it("should document the default input in --help", async () => {
     const spy = vi.spyOn(console, "log").mockImplementation(() => {});
 
     await runCli(["--help"]);
 
     const output = spy.mock.calls.map((c) => String(c[0])).join("\n");
-    expect(output).toContain("Auto-detect");
+    expect(output).toContain("default: .env.example");
   });
 
   it("should document the viral tagline in --help", async () => {
@@ -393,7 +393,7 @@ describe("runCli", () => {
 
     const output = spy.mock.calls.map((c) => String(c[0])).join("\n");
     expect(output).toContain("Exit codes:");
-    expect(output).toContain("status: ok");
+    expect(output).toContain("2  The command could not run");
   });
 
   // F1: generate subcommand alias regression test
@@ -470,7 +470,7 @@ describe("runCli", () => {
       path.join(dir, ".env.example"),
       "DATABASE_URL=postgres://localhost\nNEXTAUTH_SECRET=changeme\n",
     );
-    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
     await runCli([], dir);
 
@@ -480,7 +480,7 @@ describe("runCli", () => {
 
   it("should only suggest what the generated file offers", async () => {
     await writeFile(path.join(dir, ".env.example"), "API_KEY=placeholder\n");
-    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const logSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
     await runCli([], dir);
 
@@ -528,103 +528,11 @@ describe("runCli", () => {
     await expect(runCli([], dir)).rejects.toThrow(/No input file found[\s\S]*\.env\.example/);
   });
 
-  it("should reject an unknown --mode value with exit 1", async () => {
-    const inputPath = path.join(dir, ".env.example");
-    await writeFile(inputPath, "KEY=value\n");
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const exitSpy = vi.spyOn(process, "exit").mockImplementation((_code) => {
-      throw new Error(`process.exit(${String(_code)})`);
-    });
-
-    await expect(
-      runCli(["--input", inputPath, "--output", path.join(dir, "out.ts"), "--mode", "invalid"]),
-    ).rejects.toThrow("process.exit(1)");
-    expect(exitSpy).toHaveBeenCalledWith(1);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// --check flag (Phase 2 viral feature)
-// ---------------------------------------------------------------------------
-
-describe("runCli — --check flag", () => {
-  let dir: string;
-
-  beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "env-typegen-check-"));
-    process.exitCode = undefined;
-  });
-
-  afterEach(() => {
-    process.exitCode = undefined;
-    vi.restoreAllMocks();
-  });
-
-  it("should exit 0 when --check is passed and src/env.ts is in sync", async () => {
-    vi.spyOn(console, "log").mockImplementation(() => {});
-    vi.spyOn(console, "error").mockImplementation(() => {});
-
-    const inputPath = path.join(dir, ".env.example");
-    await writeFile(inputPath, "DB_URL=placeholder\n");
-    const outputPath = path.join(dir, "src", "env.ts");
-
-    // Generate once so the file exists and is in sync
-    await runCli(["--input", inputPath, "--output", outputPath]);
-
-    // Reset mocks so we only observe --check output
-    vi.restoreAllMocks();
-    vi.spyOn(console, "log").mockImplementation(() => {});
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const exitSpy = vi.spyOn(process, "exit").mockImplementation((_code) => {
-      throw new Error(`process.exit(${String(_code)})`);
-    });
-
-    await runCli(["--input", inputPath, "--output", outputPath, "--check"]);
-
-    expect(exitSpy).not.toHaveBeenCalled();
-  });
-
-  it("should exit 1 when --check is passed and src/env.ts is out of sync", async () => {
-    vi.spyOn(console, "log").mockImplementation(() => {});
-    vi.spyOn(console, "error").mockImplementation(() => {});
-
-    const inputPath = path.join(dir, ".env.example");
-    await writeFile(inputPath, "DB_URL=placeholder\n");
-    const outputPath = path.join(dir, "src", "env.ts");
-
-    // Generate with old content
-    await runCli(["--input", inputPath, "--output", outputPath]);
-    // Now add a new variable — env.ts is now out of sync
-    await writeFile(inputPath, "DB_URL=placeholder\nNEW_VAR=something\n");
-
-    vi.restoreAllMocks();
-    vi.spyOn(console, "log").mockImplementation(() => {});
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const exitSpy = vi.spyOn(process, "exit").mockImplementation((_code) => {
-      throw new Error(`process.exit(${String(_code)})`);
-    });
-
-    await expect(runCli(["--input", inputPath, "--output", outputPath, "--check"])).rejects.toThrow(
-      "process.exit(1)",
+  it("should reject an unknown --mode value", async () => {
+    await writeFile(path.join(dir, ".env.example"), "KEY=value\n");
+    await expect(runCli(["--mode", "invalid"], dir)).rejects.toThrow(
+      "Unknown --mode value: invalid",
     );
-    expect(exitSpy).toHaveBeenCalledWith(1);
-  });
-
-  it("should exit 1 when --check is passed and src/env.ts does not exist yet", async () => {
-    vi.spyOn(console, "log").mockImplementation(() => {});
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const exitSpy = vi.spyOn(process, "exit").mockImplementation((_code) => {
-      throw new Error(`process.exit(${String(_code)})`);
-    });
-
-    const inputPath = path.join(dir, ".env.example");
-    await writeFile(inputPath, "DB_URL=placeholder\n");
-    // No env.ts written — it doesn't exist yet
-
-    await expect(
-      runCli(["--input", inputPath, "--output", path.join(dir, "src", "env.ts"), "--check"]),
-    ).rejects.toThrow("process.exit(1)");
-    expect(exitSpy).toHaveBeenCalledWith(1);
   });
 });
 
@@ -637,16 +545,13 @@ describe("runCli — check subcommand routing", () => {
 
   beforeEach(async () => {
     dir = await mkdtemp(path.join(tmpdir(), "env-typegen-check-cli-"));
-    // Reset process.exitCode so tests don't bleed into each other
-    process.exitCode = undefined;
   });
 
   afterEach(() => {
-    process.exitCode = undefined;
     vi.restoreAllMocks();
   });
 
-  it("should set exitCode 0 when all required variables are present and valid", async () => {
+  it("should return 0 when all required variables are present and valid", async () => {
     const envPath = path.join(dir, ".env");
     const contractPath = path.join(dir, "env.contract.mjs");
 
@@ -661,13 +566,10 @@ describe("runCli — check subcommand routing", () => {
       ].join("\n"),
     );
 
-    await runCli(["check", "--env", envPath, "--contract", contractPath]);
-
-    // cli.ts only sets process.exitCode when exitCode !== 0; undefined means success (0)
-    expect(process.exitCode).toBeUndefined();
+    expect(await runCli(["check", "--env", envPath, "--contract", contractPath])).toBe(0);
   });
 
-  it("should set exitCode 1 when a required variable is missing from the env file", async () => {
+  it("should return 1 when a required variable is missing from the env file", async () => {
     const envPath = path.join(dir, ".env");
     const contractPath = path.join(dir, "env.contract.mjs");
 
@@ -683,12 +585,10 @@ describe("runCli — check subcommand routing", () => {
       ].join("\n"),
     );
 
-    await runCli(["check", "--env", envPath, "--contract", contractPath]);
-
-    expect(process.exitCode).toBe(1);
+    expect(await runCli(["check", "--env", envPath, "--contract", contractPath])).toBe(1);
   });
 
-  it("should set exitCode 1 when a variable fails type validation", async () => {
+  it("should return 1 when a variable fails type validation", async () => {
     const envPath = path.join(dir, ".env");
     const contractPath = path.join(dir, "env.contract.mjs");
 
@@ -704,8 +604,6 @@ describe("runCli — check subcommand routing", () => {
       ].join("\n"),
     );
 
-    await runCli(["check", "--env", envPath, "--contract", contractPath]);
-
-    expect(process.exitCode).toBe(1);
+    expect(await runCli(["check", "--env", envPath, "--contract", contractPath])).toBe(1);
   });
 });

@@ -158,7 +158,7 @@ describe("one reader for every command", () => {
 
   it("should count the variables it generates and warn without the content", async () => {
     await writeFile(filePath, 'A=1\nB="x\nY=2"\nC=\nA=3\nD=1\nE=1\nSECRET LINE\n');
-    const logged = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     await runCli(["--no-format"], dir);
     expect(logged.mock.calls.flat().join("\n")).toContain("Found .env.example (5 variables)");
     const warnings = warned.mock.calls.flat().join("\n");

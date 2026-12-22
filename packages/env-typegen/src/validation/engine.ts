@@ -25,6 +25,10 @@ export type EnvSource = {
   kind: "file" | "cloud" | "process";
   /** Variables that are secret whatever the contract says. */
   secrets?: ReadonlySet<string>;
+  /** The env file, when there is only one. */
+  file?: string;
+  /** Where each variable is set. */
+  locations?: ReadonlyMap<string, { file: string; line: number }>;
 };
 
 type ReportOptions = { debugValues: boolean };
@@ -110,6 +114,8 @@ function toIssue(
     value: canShow ? (readValue(source, entry.name) ?? null) : null,
     ...(expected !== undefined && { expected }),
     ...(finding.receivedType !== undefined && { receivedType: finding.receivedType }),
+    ...(source.file !== undefined && { file: source.file }),
+    ...source.locations?.get(entry.name),
   };
 }
 

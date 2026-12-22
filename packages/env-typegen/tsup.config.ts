@@ -16,7 +16,7 @@ export default defineConfig([
   },
   // CLI (ESM only, with shebang injected via banner)
   {
-    entry: { cli: "src/cli.ts" },
+    entry: { cli: "src/bin.ts" },
     format: ["esm"],
     dts: false,
     sourcemap: true,

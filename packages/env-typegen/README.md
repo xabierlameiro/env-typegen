@@ -66,7 +66,7 @@ Add to your GitHub Actions workflow:
   run: npx @xlameiro/env-typegen --check
 ```
 
-Exits `1` if `src/env.ts` is missing or out of sync with its contract, and names the variables
+Exits with `1` if `src/env.ts` is missing or out of sync with its contract, and names the variables
 that differ. It does not write any file.
 
 `--check` compares the files that the same command would write, so pass it the same options:

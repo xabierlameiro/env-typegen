@@ -14,7 +14,7 @@ flow, is in [`packages/env-typegen/CONTRIBUTING.md`](packages/env-typegen/CONTRI
 
 ## Setup
 
-Requires Node.js 22 or later and pnpm 10 or later.
+Requires Node.js 22.18 or later and pnpm 10 or later.
 
 ```bash
 git clone https://github.com/xabierlameiro/env-typegen.git

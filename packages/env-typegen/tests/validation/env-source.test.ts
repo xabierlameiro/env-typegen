@@ -18,6 +18,11 @@ describe("loadEnvSource", () => {
     expect(await loadEnvSource(filePath)).toEqual({
       values: { API_URL: "https://example.com", FLAG: "true", PORT: "3000" },
       secrets: new Set(["FLAG"]),
+      lines: new Map([
+        ["API_URL", 2],
+        ["FLAG", 4],
+        ["PORT", 5],
+      ]),
     });
     expect(String(warnSpy.mock.calls[0]?.[0])).toContain("ENV_UNPARSED_LINE");
     warnSpy.mockRestore();

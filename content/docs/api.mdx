@@ -338,6 +338,8 @@ type ValidationIssue = {
   message: string;
   expected?: { type: string }; // With min and max, or values, when the contract sets them
   receivedType?: string;
+  file?: string; // Env file that sets it. Only in the CLI
+  line?: number;
   value: string | null; // null unless you pass --debug-values and it is not a secret
 };
 ```

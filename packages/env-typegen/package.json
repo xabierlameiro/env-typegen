@@ -45,16 +45,18 @@
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     },
+    "./schemas/report.v1.json": "./schemas/report.v1.json",
     "./package.json": "./package.json"
   },
   "files": [
     "dist",
+    "schemas",
     "README.md",
     "LICENSE",
     "CHANGELOG.md"
   ],
   "engines": {
-    "node": ">=22"
+    "node": "^22.18.0 || >=24"
   },
   "scripts": {
     "build": "tsup",
@@ -74,6 +76,7 @@
   "devDependencies": {
     "@types/node": "^22.20.8",
     "@vitest/coverage-v8": "^5.1.2",
+    "ajv": "^8.20.0",
     "dotenv": "^18.0.10",
     "eslint": "^10.17.0",
     "tsup": "^8.5.1",
