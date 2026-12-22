@@ -4,10 +4,10 @@ Thanks for your interest in contributing.
 
 This repository is a pnpm workspace with two parts:
 
-| Path                    | What it is                                              |
-| ----------------------- | ------------------------------------------------------- |
-| `packages/env-typegen/` | The published npm package `@xlameiro/env-typegen` (CLI) |
-| `/` (root)              | The documentation site (Next.js + Fumadocs)             |
+| Path                    | What it is                                       |
+| ----------------------- | ------------------------------------------------ |
+| `packages/env-typegen/` | The published npm package `dotenv-typegen` (CLI) |
+| `/` (root)              | The documentation site (Next.js + Fumadocs)      |
 
 Most contributions touch the package. Its guide, with conventions, tests and the release
 flow, is in [`packages/env-typegen/CONTRIBUTING.md`](packages/env-typegen/CONTRIBUTING.md).
@@ -27,10 +27,10 @@ pnpm install
 For changes to the package:
 
 ```bash
-pnpm --filter @xlameiro/env-typegen lint
-pnpm --filter @xlameiro/env-typegen type-check
-pnpm --filter @xlameiro/env-typegen test
-pnpm --filter @xlameiro/env-typegen build
+pnpm --filter dotenv-typegen lint
+pnpm --filter dotenv-typegen type-check
+pnpm --filter dotenv-typegen test
+pnpm --filter dotenv-typegen build
 ```
 
 For changes to the docs site:

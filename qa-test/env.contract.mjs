@@ -1,4 +1,4 @@
-import { defineContract } from "@xlameiro/env-typegen";
+import { defineContract } from "dotenv-typegen";
 
 export default defineContract({
   vars: [

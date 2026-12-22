@@ -1,4 +1,4 @@
-import { defineConfig } from "@xlameiro/env-typegen";
+import { defineConfig } from "dotenv-typegen";
 
 export default defineConfig({
   input: ".env.example",

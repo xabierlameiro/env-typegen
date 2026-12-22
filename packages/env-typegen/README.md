@@ -2,19 +2,19 @@
 
 > Stop using `process.env` wrong.
 
-[![npm version](https://img.shields.io/npm/v/@xlameiro/env-typegen)](https://www.npmjs.com/package/@xlameiro/env-typegen)
-[![npm downloads](https://img.shields.io/npm/dm/@xlameiro/env-typegen)](https://www.npmjs.com/package/@xlameiro/env-typegen)
+[![npm version](https://img.shields.io/npm/v/dotenv-typegen)](https://www.npmjs.com/package/dotenv-typegen)
+[![npm downloads](https://img.shields.io/npm/dm/dotenv-typegen)](https://www.npmjs.com/package/dotenv-typegen)
 
 ## Install
 
 ```bash
-npm add -D @xlameiro/env-typegen
+npm add -D dotenv-typegen
 ```
 
 ## Run
 
 ```bash
-npx @xlameiro/env-typegen
+npx dotenv-typegen
 ```
 
 That's it. It finds `.env.example` and writes `src/env.ts`.
@@ -63,7 +63,7 @@ Add to your GitHub Actions workflow:
 
 ```yaml
 - name: Check env types are up to date
-  run: npx @xlameiro/env-typegen --check
+  run: npx dotenv-typegen --check
 ```
 
 Exits with `1` if `src/env.ts` is missing or out of sync with its contract, and names the variables
@@ -72,8 +72,8 @@ that differ. It does not write any file.
 `--check` compares the files that the same command would write, so pass it the same options:
 
 ```bash
-npx @xlameiro/env-typegen -f ts -f zod -o src/env.ts --check
-npx @xlameiro/env-typegen --mode augment --check
+npx dotenv-typegen -f ts -f zod -o src/env.ts --check
+npx dotenv-typegen --mode augment --check
 ```
 
 ## Zero migration path
@@ -81,7 +81,7 @@ npx @xlameiro/env-typegen --mode augment --check
 Existing project? Don't want to change imports?
 
 ```bash
-npx @xlameiro/env-typegen --mode augment
+npx dotenv-typegen --mode augment
 ```
 
 Writes `env.d.ts` — a global `NodeJS.ProcessEnv` augmentation. `process.env.DATABASE_URL` stays
@@ -95,12 +95,12 @@ but is now typed `string`. Nothing else changes.
 app needs, with placeholder values (not real secrets).
 
 **Can I use it with existing validation (Zod, t3-env)?**
-Yes — run `npx @xlameiro/env-typegen -f zod` or `npx @xlameiro/env-typegen -f t3` to generate a
+Yes — run `npx dotenv-typegen -f zod` or `npx dotenv-typegen -f t3` to generate a
 Zod schema or `@t3-oss/env-nextjs` config scaffold instead.
 
 ## What this package does
 
-`@xlameiro/env-typegen` reads `.env.example` and helps you:
+`dotenv-typegen` reads `.env.example` and helps you:
 
 - generate TypeScript, Zod, t3-env, and declaration outputs
 - validate real env files against explicit contracts
@@ -111,25 +111,25 @@ Zod schema or `@t3-oss/env-nextjs` config scaffold instead.
 ## Installation
 
 ```bash
-pnpm add -D @xlameiro/env-typegen
+pnpm add -D dotenv-typegen
 # or
-npm install --save-dev @xlameiro/env-typegen
+npm install --save-dev dotenv-typegen
 ```
 
 ## Quick Start
 
 ```bash
 # Default CLI behavior (auto-detect .env.example, generate TypeScript output to src/env.ts)
-npx @xlameiro/env-typegen
+npx dotenv-typegen
 
 # Custom output path with explicit format
-npx @xlameiro/env-typegen --input .env.example --output src/env.generated.ts --format ts
+npx dotenv-typegen --input .env.example --output src/env.generated.ts --format ts
 
 # Generate only Zod schema
-npx @xlameiro/env-typegen -i .env.example -o src/env.schema.ts -f zod
+npx dotenv-typegen -i .env.example -o src/env.schema.ts -f zod
 
 # Watch mode (custom output path)
-npx @xlameiro/env-typegen -i .env.example -o src/env.generated.ts -f ts --watch
+npx dotenv-typegen -i .env.example -o src/env.generated.ts -f ts --watch
 ```
 
 ## Generator formats
@@ -147,20 +147,20 @@ backward-compatible alias.
 Multiple outputs in one run:
 
 ```bash
-npx @xlameiro/env-typegen -i .env.example -o src/env.ts -f typescript -f zod -f declaration
+npx dotenv-typegen -i .env.example -o src/env.ts -f typescript -f zod -f declaration
 ```
 
 ## Validation commands
 
 ```bash
 # Validate one environment against the contract
-npx @xlameiro/env-typegen check --env .env --contract env.contract.mjs
+npx dotenv-typegen check --env .env --contract env.contract.mjs
 
 # Compare several environments
-npx @xlameiro/env-typegen diff --targets .env,.env.production --contract env.contract.mjs
+npx dotenv-typegen diff --targets .env,.env.production --contract env.contract.mjs
 
 # JSON report for CI
-npx @xlameiro/env-typegen check --env .env --json=pretty --output-file reports/env-check.json
+npx dotenv-typegen check --env .env --json=pretty --output-file reports/env-check.json
 ```
 
 Both exit with code `1` when they find an error, so either can block a merge.
@@ -173,7 +173,7 @@ Variables that the contract does not declare are warnings. Use `--max-warnings 0
 In a CI or a deployment without env files, validate the variables of the process:
 
 ```bash
-npx @xlameiro/env-typegen check --process-env
+npx dotenv-typegen check --process-env
 ```
 
 ## Cloud snapshots
@@ -181,9 +181,9 @@ npx @xlameiro/env-typegen check --process-env
 Validation commands can include cloud snapshot sources:
 
 ```bash
-npx @xlameiro/env-typegen check --cloud-provider vercel --cloud-file vercel-env.json --contract env.contract.mjs
-npx @xlameiro/env-typegen diff --cloud-provider cloudflare --cloud-file cloudflare-env.json --contract env.contract.mjs
-npx @xlameiro/env-typegen check --cloud-provider aws --cloud-file aws-env.json --contract env.contract.mjs
+npx dotenv-typegen check --cloud-provider vercel --cloud-file vercel-env.json --contract env.contract.mjs
+npx dotenv-typegen diff --cloud-provider cloudflare --cloud-file cloudflare-env.json --contract env.contract.mjs
+npx dotenv-typegen check --cloud-provider aws --cloud-file aws-env.json --contract env.contract.mjs
 ```
 
 Supported providers: `vercel`, `cloudflare`, `aws`. env-typegen reads the file that you export and never
@@ -202,7 +202,7 @@ Load plugins with repeated `--plugin` flags or via `plugins` in `env-typegen.con
 ## Programmatic API
 
 ```ts
-import { generateZodSchema, parseEnvFile } from "@xlameiro/env-typegen";
+import { generateZodSchema, parseEnvFile } from "dotenv-typegen";
 
 const schema = generateZodSchema(parseEnvFile(".env.example"));
 ```
@@ -243,7 +243,7 @@ Yes. It is deduced from `.env.example` and its annotations. A contract file also
 - Maintained by [@xabierlameiro](https://github.com/xabierlameiro)
 - Security policy: [`SECURITY.md`](https://github.com/xabierlameiro/env-typegen/blob/main/SECURITY.md)
 - Contribution guide: [`CONTRIBUTING.md`](https://github.com/xabierlameiro/env-typegen/blob/main/CONTRIBUTING.md)
-- Published releases: [npm package page](https://www.npmjs.com/package/@xlameiro/env-typegen)
+- Published releases: [npm package page](https://www.npmjs.com/package/dotenv-typegen)
 
 ## Status
 

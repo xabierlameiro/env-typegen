@@ -95,7 +95,7 @@ function toRegenerateCommand(tokens: Parsed["tokens"]): string {
   const quoted = args.map((arg) =>
     /^[\w@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", String.raw`'\''`)}'`,
   );
-  return ["npx @xlameiro/env-typegen", ...quoted].join(" ");
+  return ["npx dotenv-typegen", ...quoted].join(" ");
 }
 
 /** Prints how to use a file that was just generated. */

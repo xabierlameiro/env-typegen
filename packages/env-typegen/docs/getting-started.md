@@ -3,7 +3,7 @@
 ### Installation
 
 ```bash
-pnpm add -D @xlameiro/env-typegen
+pnpm add -D dotenv-typegen
 ```
 
 ### Basic usage

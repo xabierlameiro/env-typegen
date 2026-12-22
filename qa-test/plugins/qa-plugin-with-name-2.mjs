@@ -1,4 +1,4 @@
-/** @type {import('@xlameiro/env-typegen').EnvTypegenPlugin} */
+/** @type {import('dotenv-typegen').EnvTypegenPlugin} */
 const plugin = {
   name: "qa-plugin-2",
   transformSource(input) {

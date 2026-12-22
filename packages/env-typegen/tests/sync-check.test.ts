@@ -73,7 +73,7 @@ describe("--check explains the difference", () => {
     expect(code).toBe(1);
     expect(output).toContain("env.typescript.ts is up to date");
     expect(output).toContain("env.zod.ts does not exist");
-    expect(output).toContain("npx @xlameiro/env-typegen -f ts -f zod -o 'my src/env.ts'");
+    expect(output).toContain("npx dotenv-typegen -f ts -f zod -o 'my src/env.ts'");
   });
 
   it.each(["ts", "zod", "t3", "declaration"])(

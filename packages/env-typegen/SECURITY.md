@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes are released for the latest minor version of `@xlameiro/env-typegen`.
+Security fixes are released for the latest minor version of `dotenv-typegen`.
 
 | Version | Supported |
 | ------- | --------- |
@@ -28,7 +28,7 @@ any public disclosure, and reporters are credited in the advisory unless they pr
 
 ## Scope
 
-In scope: the `@xlameiro/env-typegen` package, including the CLI and the code it
+In scope: the `dotenv-typegen` package, including the CLI and the code it
 generates (for example, input in a `.env.example` file that leads to code execution in the
 generated output).
 
