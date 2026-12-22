@@ -1,11 +1,9 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
 import { loadCloudSource, type CloudProvider } from "./cloud/connectors.js";
-import { finalizeVerifyReport } from "./commands/verify-command.js";
-import { loadConfig, type EnvTypegenConfig } from "./config.js";
+import { importConfigFile, loadConfig, type EnvTypegenConfig } from "./config.js";
 import { loadValidationContract } from "./contract.js";
 import {
   applyContractPlugins,
@@ -14,20 +12,13 @@ import {
   loadPlugins,
   type PluginReference,
 } from "./plugins.js";
-import { evaluatePolicy } from "./policy/policy-evaluator.js";
-import { resolvePolicyWithPacks } from "./policy/policy-pack-registry.js";
-import { attachPolicyEvaluation } from "./reporting/policy-report.js";
 import { warn } from "./utils/logger.js";
-import {
-  buildDoctorReport,
-  diffEnvironmentSources,
-  validateAgainstContract,
-} from "./validation/engine.js";
+import { diffEnvironmentSources, validateAgainstContract } from "./validation/engine.js";
 import { loadEnvSource } from "./validation/env-source.js";
 import { emitValidationReport } from "./validation/output.js";
-import type { ValidationIssue, ValidationReport } from "./validation/types.js";
+import type { ValidationReport } from "./validation/types.js";
 
-type ValidationCommand = "check" | "diff" | "doctor" | "verify";
+type ValidationCommand = "check" | "diff";
 type JsonMode = "off" | "compact" | "pretty";
 
 type ValidationArgValues = {
@@ -52,17 +43,13 @@ type ParsedValidationArgs = {
   jsonMode: JsonMode;
 };
 
-type LoadCommandConfigModule = {
-  default?: EnvTypegenConfig;
-};
-
 const HELP_TEXT: Record<ValidationCommand, string> = {
   check: [
     "Usage: env-typegen check [options]",
     "",
     "Options:",
     "  --env <path>              Environment file to validate (default: .env)",
-    "  --contract <path>         Contract file path (default: env.contract.ts)",
+    "  --contract <path>         Contract file path (default: env.contract.mjs)",
     "  --example <path>          Fallback .env.example used to bootstrap contract",
     "  --strict                  Validate extras as errors (default: true)",
     "  --no-strict               Downgrade extras to warnings",
@@ -85,7 +72,7 @@ const HELP_TEXT: Record<ValidationCommand, string> = {
     "",
     "Options:",
     "  --targets <list>          Comma-separated targets (default: .env,.env.production)",
-    "  --contract <path>         Contract file path (default: env.contract.ts)",
+    "  --contract <path>         Contract file path (default: env.contract.mjs)",
     "  --example <path>          Fallback .env.example used to bootstrap contract",
     "  --strict                  Validate extras as errors (default: true)",
     "  --no-strict               Downgrade extras to warnings",
@@ -102,54 +89,6 @@ const HELP_TEXT: Record<ValidationCommand, string> = {
     "Exit codes:",
     "  0  All checks passed (status: ok)",
     "  1  One or more checks failed (status: fail) or invalid usage",
-  ].join("\n"),
-  doctor: [
-    "Usage: env-typegen doctor [options]",
-    "",
-    "Options:",
-    "  --env <path>              Environment file to validate (default: .env)",
-    "  --targets <list>          Comma-separated targets for drift analysis (default: .env,.env.production)",
-    "  --contract <path>         Contract file path (default: env.contract.ts)",
-    "  --example <path>          Fallback .env.example used to bootstrap contract",
-    "  --strict                  Validate extras as errors (default: true)",
-    "  --no-strict               Downgrade extras to warnings",
-    "  --json                    Emit machine-readable JSON report",
-    "  --json=pretty             Emit pretty JSON report",
-    "  --output-file <path>      Persist JSON report to a file",
-    "  --debug-values            Include raw values in issues (unsafe for CI logs)",
-    "  --cloud-provider <name>   vercel | cloudflare | aws",
-    "  --cloud-file <path>       Cloud snapshot JSON file",
-    "  --plugin <path>           Plugin module path (repeatable)",
-    "  -c, --config <path>       Config file path",
-    "  -h, --help                Show this help",
-    "",
-    "Exit codes:",
-    "  0  All checks passed (status: ok)",
-    "  1  One or more checks failed (status: fail) or invalid usage",
-  ].join("\n"),
-  verify: [
-    "Usage: env-typegen verify [options]",
-    "",
-    "Options:",
-    "  --env <path>              Environment file to validate (default: .env)",
-    "  --targets <list>          Comma-separated targets for drift analysis (default: .env,.env.production)",
-    "  --contract <path>         Contract file path (default: env.contract.ts)",
-    "  --example <path>          Fallback .env.example used to bootstrap contract",
-    "  --strict                  Validate extras as errors (default: true)",
-    "  --no-strict               Downgrade extras to warnings",
-    "  --json                    Emit machine-readable JSON report",
-    "  --json=pretty             Emit pretty JSON report",
-    "  --output-file <path>      Persist JSON report to a file",
-    "  --debug-values            Include raw values in issues (unsafe for CI logs)",
-    "  --cloud-provider <name>   vercel | cloudflare | aws",
-    "  --cloud-file <path>       Cloud snapshot JSON file",
-    "  --plugin <path>           Plugin module path (repeatable)",
-    "  -c, --config <path>       Config file path",
-    "  -h, --help                Show this help",
-    "",
-    "Exit codes:",
-    "  0  All checks passed without warnings (status: ok)",
-    "  1  Any warning or error found (status: fail) or invalid usage",
   ].join("\n"),
 };
 
@@ -206,9 +145,8 @@ async function loadCommandConfig(
     throw new Error(`Config file not found: ${displayPath}`);
   }
   const configDir = path.dirname(resolvedPath);
-  const moduleValue = (await import(pathToFileURL(resolvedPath).href)) as LoadCommandConfigModule;
-  if (moduleValue.default === undefined) return undefined;
-  return applyConfigPaths(moduleValue.default, configDir);
+  const config = await importConfigFile(resolvedPath);
+  return config === undefined ? undefined : applyConfigPaths(config, configDir);
 }
 
 function preprocessJsonArguments(argv: string[]): {
@@ -318,53 +256,6 @@ function splitExistingAndMissingTargets(targets: string[]): {
   }
 
   return { existingTargets, missingTargets };
-}
-
-function buildMissingTargetIssue(target: string, missingCount: number): ValidationIssue {
-  const suffix = missingCount === 1 ? "" : "s";
-  return {
-    code: "ENV_MISSING",
-    type: "missing",
-    severity: "error",
-    key: "*",
-    environment: target,
-    message: `Target file ${target} was not found; treating as empty (${missingCount} missing variable${suffix}).`,
-    value: null,
-  };
-}
-
-function summarizeDoctorMissingTargetIssues(
-  report: ValidationReport,
-  missingTargets: string[],
-): ValidationReport {
-  if (missingTargets.length === 0) return report;
-
-  const missingTargetSet = new Set(missingTargets);
-  const retainedIssues = report.issues.filter(
-    (issue) => !(issue.code === "ENV_MISSING" && missingTargetSet.has(issue.environment)),
-  );
-
-  const groupedIssues = missingTargets.map((target) => {
-    const missingCount = report.issues.filter(
-      (issue) => issue.code === "ENV_MISSING" && issue.environment === target,
-    ).length;
-    return buildMissingTargetIssue(target, missingCount);
-  });
-
-  const issues = [...retainedIssues, ...groupedIssues];
-  const errors = issues.filter((issue) => issue.severity === "error").length;
-  const warnings = issues.filter((issue) => issue.severity === "warning").length;
-
-  return {
-    ...report,
-    status: errors > 0 ? "fail" : "ok",
-    issues,
-    summary: {
-      errors,
-      warnings,
-      total: issues.length,
-    },
-  };
 }
 
 async function prepareCommonContext(values: ValidationArgValues): Promise<{
@@ -517,115 +408,6 @@ async function runDiffCommand(args: ParsedValidationArgs): Promise<number> {
   });
 }
 
-async function runDoctorLikeCommand(
-  args: ParsedValidationArgs,
-  mode: "doctor" | "verify",
-): Promise<number> {
-  const report = await buildDoctorLikeReport(args, mode);
-
-  const outputFile = args.values["output-file"];
-  return emitAndReturnExitCode(report, {
-    jsonMode: args.jsonMode,
-    ...(outputFile !== undefined && { outputFile }),
-  });
-}
-
-async function buildDoctorLikeReport(
-  args: ParsedValidationArgs,
-  mode: "doctor" | "verify",
-): Promise<ValidationReport> {
-  const context = await prepareCommonContext(args.values);
-  const loadContractOptions = {
-    fallbackExamplePath: context.fallbackExamplePath,
-    cwd: process.cwd(),
-    ...(context.contractPath !== undefined && { contractPath: context.contractPath }),
-  };
-  const contract = applyContractPlugins(
-    await loadValidationContract(loadContractOptions),
-    context.plugins,
-  );
-
-  const checkEnvironment = args.values.env?.[0] ?? ".env";
-  const isCheckEnvironmentMissing = !existsSync(path.resolve(checkEnvironment));
-  let checkValues = await loadEnvSource({ filePath: checkEnvironment, allowMissing: true });
-  checkValues = applySourcePlugins(
-    { environment: checkEnvironment, values: checkValues },
-    context.plugins,
-  );
-
-  const checkReport = validateAgainstContract({
-    contract,
-    values: checkValues,
-    environment: checkEnvironment,
-    strict: context.strict,
-    debugValues: context.debugValues,
-  });
-
-  const targets = parseTargets(args.values, context.fileConfig);
-  const { existingTargets, missingTargets } = splitExistingAndMissingTargets(targets);
-  for (const missingTarget of missingTargets) {
-    if (missingTarget === checkEnvironment && isCheckEnvironmentMissing) {
-      // loadEnvSource already emitted a warning for the missing check environment.
-      continue;
-    }
-    warn(`Target file not found: ${missingTarget} — treating as empty`);
-  }
-
-  const sources: Record<string, Record<string, string>> = {};
-  for (const target of existingTargets) {
-    const values = await loadEnvSource({ filePath: target, allowMissing: true });
-    sources[target] = applySourcePlugins({ environment: target, values }, context.plugins);
-  }
-
-  if (context.cloudProvider !== undefined) {
-    const cloudFile = context.cloudFile ?? `${context.cloudProvider}.env.json`;
-    const cloudEnvironment = `cloud:${context.cloudProvider}`;
-    const cloudValues = await loadCloudSource({
-      provider: context.cloudProvider,
-      filePath: cloudFile,
-    });
-    sources[cloudEnvironment] = applySourcePlugins(
-      { environment: cloudEnvironment, values: cloudValues },
-      context.plugins,
-    );
-  }
-
-  const diffReport = diffEnvironmentSources({
-    contract,
-    sources,
-    strict: context.strict,
-    debugValues: context.debugValues,
-  });
-
-  const rawReport = buildDoctorReport({ checkReport, diffReport });
-  const summarizedReport = summarizeDoctorMissingTargetIssues(rawReport, missingTargets);
-  const pluginProcessedReport = applyReportPlugins(summarizedReport, context.plugins);
-  let report =
-    mode === "verify"
-      ? finalizeVerifyReport(pluginProcessedReport, { redactValuesByDefault: true })
-      : pluginProcessedReport;
-
-  if (mode === "verify") {
-    const resolvedPolicy = await resolvePolicyWithPacks({
-      policy: context.fileConfig?.policy,
-      cwd: process.cwd(),
-    });
-    const policy = evaluatePolicy(report, resolvedPolicy);
-    report = attachPolicyEvaluation(report, policy);
-  }
-
-  return report;
-}
-
-export async function buildVerifyReport(argv: string[]): Promise<ValidationReport> {
-  const parsed = parseValidationArgs(argv);
-  if (parsed.values.help === true) {
-    throw new Error("--help is not supported for buildVerifyReport");
-  }
-
-  return buildDoctorLikeReport(parsed, "verify");
-}
-
 export async function runValidationCommand(params: {
   command: ValidationCommand;
   argv: string[];
@@ -636,14 +418,5 @@ export async function runValidationCommand(params: {
     return 0;
   }
 
-  if (params.command === "check") {
-    return runCheckCommand(parsed);
-  }
-  if (params.command === "diff") {
-    return runDiffCommand(parsed);
-  }
-  if (params.command === "doctor") {
-    return runDoctorLikeCommand(parsed, "doctor");
-  }
-  return runDoctorLikeCommand(parsed, "verify");
+  return params.command === "check" ? runCheckCommand(parsed) : runDiffCommand(parsed);
 }

@@ -1,23 +1,63 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import * as envTypegen from "../src/index.js";
 
-describe("public API index", () => {
-  it("should expose documented runtime exports", () => {
-    expect(typeof envTypegen.parseCommentBlock).toBe("function");
-    expect(typeof envTypegen.parseEnvFileContent).toBe("function");
-    expect(typeof envTypegen.parseEnvFile).toBe("function");
-    expect(typeof envTypegen.inferType).toBe("function");
-    expect(typeof envTypegen.inferTypes).toBe("function");
-    expect(typeof envTypegen.generateTypeScriptTypes).toBe("function");
-    expect(typeof envTypegen.generateEnvValidation).toBe("function");
-    expect(typeof envTypegen.generateZodSchema).toBe("function");
-    expect(typeof envTypegen.generateT3Env).toBe("function");
-    expect(typeof envTypegen.generateDeclaration).toBe("function");
-    expect(typeof envTypegen.defineConfig).toBe("function");
-    expect(typeof envTypegen.loadConfig).toBe("function");
-    expect(typeof envTypegen.runGenerate).toBe("function");
-    expect(Array.isArray(envTypegen.inferenceRules)).toBe(true);
+const ROOT = path.resolve(import.meta.dirname, "..");
+const INDEX_SOURCE = readFileSync(path.join(ROOT, "src/index.ts"), "utf8");
+const API_REFERENCE = readFileSync(path.join(ROOT, "../../content/docs/api.mdx"), "utf8");
+
+const FUNCTIONS = [
+  "defineConfig",
+  "defineContract",
+  "generateDeclaration",
+  "generateT3Env",
+  "generateTypeScriptTypes",
+  "generateZodSchema",
+  "inferType",
+  "loadConfig",
+  "loadContract",
+  "parseEnvFile",
+  "parseEnvFileContent",
+  "runGenerate",
+];
+
+const TYPES = [
+  "EnvContract",
+  "EnvContractEntry",
+  "EnvTypegenConfig",
+  "EnvTypegenPlugin",
+  "EnvVarRuntime",
+  "EnvVarType",
+  "GeneratorName",
+  "InferenceRule",
+  "ParsedEnvFile",
+  "ParsedEnvVar",
+  "PluginReference",
+  "RunGenerateOptions",
+  "ValidationIssue",
+  "ValidationReport",
+];
+
+function exportedTypes(source: string): string[] {
+  return [...source.matchAll(/export type \{([^}]*)\}/g)]
+    .flatMap(([, names]) => (names ?? "").split(","))
+    .map((name) => name.trim())
+    .filter((name) => name !== "");
+}
+
+describe("public API", () => {
+  it("should export exactly the documented functions", () => {
+    expect(Object.keys(envTypegen).toSorted()).toEqual(FUNCTIONS);
+  });
+
+  it("should export exactly the documented types", () => {
+    expect(exportedTypes(INDEX_SOURCE).toSorted()).toEqual(TYPES);
+  });
+
+  it.each([...FUNCTIONS, ...TYPES])("should document %s in the API reference", (name) => {
+    expect(API_REFERENCE).toMatch(new RegExp(String.raw`^#{2,4} \`${name}\`$`, "m"));
   });
 
   it("should parse and generate output through the public exports", () => {
@@ -33,16 +73,5 @@ describe("public API index", () => {
     expect(generatedTypescript).toContain("APP_PORT");
     expect(generatedZod).toContain("urlText");
     expect(generatedZod).toContain("numberText");
-  });
-
-  it("should keep defineConfig as an identity helper", () => {
-    const config: Parameters<typeof envTypegen.defineConfig>[0] = {
-      input: ".env.example",
-      output: "env.generated.ts",
-      generators: ["typescript"],
-      format: false,
-    };
-
-    expect(envTypegen.defineConfig(config)).toBe(config);
   });
 });

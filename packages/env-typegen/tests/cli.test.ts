@@ -211,12 +211,6 @@ describe("runCli", () => {
     expect(output).toContain("Subcommands:");
     expect(output).toContain("check");
     expect(output).toContain("diff");
-    expect(output).toContain("doctor");
-    expect(output).toContain("verify");
-    expect(output).toContain("pull");
-    expect(output).toContain("plan");
-    expect(output).toContain("sync-preview");
-    expect(output).toContain("sync-apply");
   });
 
   it("should print help text when -h is passed", async () => {
@@ -412,16 +406,6 @@ describe("runCli", () => {
     const output = spy.mock.calls.map((c) => String(c[0])).join("\n");
     expect(output).toContain("Exit codes:");
     expect(output).toContain("status: ok");
-  });
-
-  it("should document strict CI semantics in verify --help", async () => {
-    const spy = vi.spyOn(console, "log").mockImplementation(() => {});
-
-    await runCli(["verify", "--help"]);
-
-    const output = spy.mock.calls.map((c) => String(c[0])).join("\n");
-    expect(output).toContain("Usage: env-typegen verify");
-    expect(output).toContain("Any warning or error found");
   });
 
   // F1: generate subcommand alias regression test
@@ -665,14 +649,14 @@ describe("runCli — --check flag", () => {
 });
 
 // ---------------------------------------------------------------------------
-// runCli — verify subcommand routing
+// runCli — check subcommand routing
 // ---------------------------------------------------------------------------
 
-describe("runCli — verify subcommand routing", () => {
+describe("runCli — check subcommand routing", () => {
   let dir: string;
 
   beforeEach(async () => {
-    dir = await mkdtemp(path.join(tmpdir(), "env-typegen-verify-cli-"));
+    dir = await mkdtemp(path.join(tmpdir(), "env-typegen-check-cli-"));
     // Reset process.exitCode so tests don't bleed into each other
     process.exitCode = undefined;
   });
@@ -680,25 +664,6 @@ describe("runCli — verify subcommand routing", () => {
   afterEach(() => {
     process.exitCode = undefined;
     vi.restoreAllMocks();
-  });
-
-  it("should display verify help without accessing any files", async () => {
-    const spy = vi.spyOn(console, "log").mockImplementation(() => {});
-
-    await runCli(["verify", "--help"]);
-
-    const output = spy.mock.calls.map((c) => String(c[0])).join("\n");
-    expect(output).toContain("Usage: env-typegen verify");
-    expect(output).toContain("Any warning or error found");
-  });
-
-  it("should display pull help without requiring an adapter", async () => {
-    const spy = vi.spyOn(console, "log").mockImplementation(() => {});
-
-    await runCli(["pull", "--help"]);
-
-    const output = spy.mock.calls.map((c) => String(c[0])).join("\n");
-    expect(output).toContain("Usage: env-typegen pull");
   });
 
   it("should set exitCode 0 when all required variables are present and valid", async () => {
@@ -719,15 +684,7 @@ describe("runCli — verify subcommand routing", () => {
       ].join("\n"),
     );
 
-    await runCli([
-      "verify",
-      "--env",
-      envPath,
-      "--contract",
-      contractPath,
-      "--targets",
-      envPath, // override default .env,.env.production to avoid scanning project root
-    ]);
+    await runCli(["check", "--env", envPath, "--contract", contractPath]);
 
     // cli.ts only sets process.exitCode when exitCode !== 0; undefined means success (0)
     expect(process.exitCode).toBeUndefined();
@@ -752,15 +709,7 @@ describe("runCli — verify subcommand routing", () => {
       ].join("\n"),
     );
 
-    await runCli([
-      "verify",
-      "--env",
-      envPath,
-      "--contract",
-      contractPath,
-      "--targets",
-      envPath, // override default .env,.env.production to avoid scanning project root
-    ]);
+    await runCli(["check", "--env", envPath, "--contract", contractPath]);
 
     expect(process.exitCode).toBe(1);
   });
@@ -784,15 +733,7 @@ describe("runCli — verify subcommand routing", () => {
       ].join("\n"),
     );
 
-    await runCli([
-      "verify",
-      "--env",
-      envPath,
-      "--contract",
-      contractPath,
-      "--targets",
-      envPath, // override default .env,.env.production to avoid scanning project root
-    ]);
+    await runCli(["check", "--env", envPath, "--contract", contractPath]);
 
     expect(process.exitCode).toBe(1);
   });

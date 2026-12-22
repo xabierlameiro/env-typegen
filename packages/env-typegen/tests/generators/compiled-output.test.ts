@@ -6,10 +6,7 @@ import type { GeneratorName } from "../../src/config.js";
 import { generationHint } from "../../src/generation-hint.js";
 import { generateDeclaration } from "../../src/generators/declaration-generator.js";
 import { generateT3Env } from "../../src/generators/t3-generator.js";
-import {
-  generateEnvValidation,
-  generateTypeScriptTypes,
-} from "../../src/generators/typescript-generator.js";
+import { generateTypeScriptTypes } from "../../src/generators/typescript-generator.js";
 import { toVariableModels } from "../../src/generators/variable-model.js";
 import { generateZodSchema } from "../../src/generators/zod-generator.js";
 import { parseEnvFileContent } from "../../src/parser/env-parser.js";
@@ -213,13 +210,10 @@ describe("compiled output for hostile names and texts", () => {
       "env.ts": generateTypeScriptTypes(HOSTILE),
       "zod.ts": generateZodSchema(HOSTILE),
       "t3.ts": generateT3Env(HOSTILE),
-      "validation.ts": generateEnvValidation(HOSTILE),
       "run.ts": `
 import type { EnvVars } from "./env.js";
-import { validateEnv } from "./validation.js";
 import { envSchema } from "./zod.js";
 const choices: Array<EnvVars["my-key.name"]> = ${JSON.stringify(HOSTILE.vars[0]?.enumValues)};
-validateEnv();
 const { env } = await import("./t3.js");
 const parsed = envSchema.parse(process.env);
 console.log(JSON.stringify({

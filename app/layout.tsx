@@ -38,7 +38,7 @@ export const metadata: Metadata = {
     "env-typegen",
     "env validation",
     "config drift detection",
-    "environment governance",
+    "environment validation",
     "TypeScript",
     "environment variables",
     ".env",

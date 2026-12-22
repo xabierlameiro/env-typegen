@@ -1,6 +1,6 @@
 ---
 title: Configuration
-description: Configure env-typegen with reusable presets, command overrides, providers, environments, and governance rules.
+description: Configure env-typegen with a config file, command flags and plugins.
 ---
 
 ## Config file
@@ -11,7 +11,6 @@ Create `env-typegen.config.mjs` at your project root:
 import { defineConfig } from "@xlameiro/env-typegen";
 
 export default defineConfig({
-  version: 1,
   input: ".env.example",
   output: "env.generated.ts",
   generators: ["typescript", "zod"],
@@ -19,23 +18,6 @@ export default defineConfig({
   schemaFile: "env.contract.mjs",
   strict: true,
   diffTargets: [".env", ".env.example", ".env.production"],
-  providers: {
-    vercel: {
-      adapter: "./src/adapters/vercel-adapter.ts",
-      projectId: "project_123",
-      token: "${VERCEL_TOKEN}",
-    },
-  },
-  environments: {
-    development: { source: "local" },
-    preview: { source: "vercel", targets: ["preview"] },
-    production: { source: "vercel", targets: ["production"] },
-  },
-  rules: {
-    strict: true,
-    allowExtra: false,
-    requireAll: true,
-  },
   plugins: ["./plugins/custom-validator.mjs"],
 });
 ```
@@ -43,70 +25,23 @@ export default defineConfig({
 For direct Node.js runtime execution, prefer `.mjs` or `.js` config files.
 TypeScript config files (`.ts`) require a runtime loader such as `tsx` or `ts-node`.
 
-## Advanced config options
+## Options
 
-### `providers`
+| Option           | Used by         | Description                                                                                             |
+| ---------------- | --------------- | ------------------------------------------------------------------------------------------------------- |
+| `input`          | `generate`      | Env file, or list of files, to read                                                                     |
+| `output`         | `generate`      | File to write. Defaults to `src/env.ts`. With several inputs, only its directory and extension are used |
+| `generators`     | `generate`      | `typescript`, `zod`, `t3` and `declaration`. Defaults to `typescript`                                   |
+| `format`         | `generate`      | Format the output with Prettier. Defaults to `true`                                                     |
+| `inferenceRules` | `generate`      | Your own type inference rules                                                                           |
+| `schemaFile`     | `check`, `diff` | Contract file                                                                                           |
+| `strict`         | `check`, `diff` | Report undeclared variables as errors. Defaults to `true`                                               |
+| `diffTargets`    | `diff`          | Files to compare. Defaults to `.env` and `.env.production`                                              |
+| `plugins`        | `check`, `diff` | [Plugins](#plugin-contract): paths or objects                                                           |
 
-Registers adapter-backed providers for `pull` and governance workflows.
-
-```typescript
-export default defineConfig({
-  providers: {
-    vercel: {
-      adapter: "./src/adapters/vercel-adapter.ts",
-      projectId: "project_123",
-      token: process.env.VERCEL_TOKEN,
-    },
-  },
-});
-```
-
-### `environments`
-
-Maps logical environments to source providers and target aliases.
-
-```typescript
-export default defineConfig({
-  environments: {
-    development: { source: "local" },
-    preview: { source: "vercel", targets: ["preview"] },
-    production: { source: "vercel", targets: ["production"] },
-  },
-});
-```
-
-### `rules`
-
-Defines governance policy defaults globally and by environment.
-
-```typescript
-export default defineConfig({
-  rules: {
-    strict: true,
-    allowExtra: false,
-    requireAll: true,
-    perEnvironment: {
-      development: { allowExtra: true },
-      production: { strict: true, allowExtra: false, requireAll: true },
-    },
-  },
-});
-```
-
-### `schemaMode`
-
-Controls how env-typegen resolves type information when a contract is present.
-
-- `legacy` (default): inference-first behavior with annotation overrides.
-- `contract-first`: the contract becomes authoritative; inference is used as fallback only.
-
-```typescript
-export default defineConfig({
-  input: ".env.example",
-  schemaFile: "env.contract.mjs",
-  schemaMode: "contract-first",
-});
-```
+An option that a previous version had and this one does not is an error. The
+[migration guide](https://github.com/xabierlameiro/env-typegen/blob/main/packages/env-typegen/MIGRATION.md)
+says what to do with each.
 
 ### `inferenceRules`
 
@@ -117,6 +52,7 @@ export default defineConfig({
   input: ".env.example",
   inferenceRules: [
     {
+      id: "token_is_string",
       type: "string",
       priority: 5,
       match(key, value) {
@@ -140,7 +76,7 @@ export default defineConfig({
 });
 ```
 
-### Governance-focused preset
+### Validation preset
 
 ```typescript
 export default defineConfig({
@@ -198,26 +134,26 @@ env-typegen --mode augment --check
 It lists every file that is missing or different and the names of the variables that changed.
 CRLF line endings are accepted.
 
-## Validation command flags (`check`, `diff`, `doctor`, `verify`)
+## Validation command flags (`check`, `diff`)
 
-| Flag                      | Commands                    | Description                                                          |
-| ------------------------- | --------------------------- | -------------------------------------------------------------------- |
-| `--env <path>`            | `check`, `doctor`, `verify` | Environment source path to validate                                  |
-| `--targets <list>`        | `diff`, `doctor`, `verify`  | Comma-separated env targets for drift analysis                       |
-| `--contract <path>`       | all                         | Contract file path (`env.contract.mjs` / `.js` / `.ts`)              |
-| `--example <path>`        | all                         | Fallback `.env.example` used when no contract file is available      |
-| `--strict`                | all                         | Validate extras as errors (default behavior)                         |
-| `--no-strict`             | all                         | Downgrade undeclared variables to warnings                           |
-| `--json`                  | all                         | Emit compact machine-readable JSON report                            |
-| `--json=compact`          | all                         | Explicit alias of `--json` (compact machine-readable JSON)           |
-| `--json=pretty`           | all                         | Emit pretty JSON report                                              |
-| `--output-file <path>`    | all                         | Persist JSON report to file                                          |
-| `--debug-values`          | all                         | Include raw values in issues (unsafe for CI logs)                    |
-| `--cloud-provider <name>` | all                         | Add cloud snapshot source: `vercel`, `cloudflare`, `aws`             |
-| `--cloud-file <path>`     | all                         | Cloud snapshot JSON file path                                        |
-| `--plugin <path>`         | all                         | Plugin module path (repeatable). Module must export a `name` string. |
-| `--config <path>`         | all                         | Config file path                                                     |
-| `--help`                  | all                         | Show command help                                                    |
+| Flag                      | Commands | Description                                                          |
+| ------------------------- | -------- | -------------------------------------------------------------------- |
+| `--env <path>`            | `check`  | Environment source path to validate                                  |
+| `--targets <list>`        | `diff`   | Comma-separated env targets for drift analysis                       |
+| `--contract <path>`       | all      | Contract file path (`env.contract.mjs` / `.js` / `.ts`)              |
+| `--example <path>`        | all      | Fallback `.env.example` used when no contract file is available      |
+| `--strict`                | all      | Validate extras as errors (default behavior)                         |
+| `--no-strict`             | all      | Downgrade undeclared variables to warnings                           |
+| `--json`                  | all      | Emit compact machine-readable JSON report                            |
+| `--json=compact`          | all      | Explicit alias of `--json` (compact machine-readable JSON)           |
+| `--json=pretty`           | all      | Emit pretty JSON report                                              |
+| `--output-file <path>`    | all      | Persist JSON report to file                                          |
+| `--debug-values`          | all      | Include raw values in issues (unsafe for CI logs)                    |
+| `--cloud-provider <name>` | all      | Add cloud snapshot source: `vercel`, `cloudflare`, `aws`             |
+| `--cloud-file <path>`     | all      | Cloud snapshot JSON file path                                        |
+| `--plugin <path>`         | all      | Plugin module path (repeatable). Module must export a `name` string. |
+| `--config <path>`         | all      | Config file path                                                     |
+| `--help`                  | all      | Show command help                                                    |
 
 ## Plugin contract
 
@@ -269,154 +205,8 @@ export default defineConfig({
 - Strict mode is enabled by default for validation commands.
 - `diff` defaults to `.env,.env.production` when targets are not provided.
 - When `--contract` is omitted, env-typegen auto-discovers `env.contract.mjs` or `env.contract.js`.
-- All paths are resolved from your current working directory.
-
-## Configuration type reference
-
-The sub-types that compose `EnvTypegenConfig`. The package entry point exports
-`EnvTypegenConfig` and `GeneratorName`. Reach any other sub-type through an indexed access:
-
-```typescript
-import type { EnvTypegenConfig } from "@xlameiro/env-typegen";
-
-type WritePolicy = NonNullable<EnvTypegenConfig["writePolicy"]>;
-```
-
-### `EnvTypegenProviderConfig`
-
-Shape of each entry in the `providers` map:
-
-```typescript
-type EnvTypegenProviderConfig = {
-  adapter: string; // Path to the provider adapter module
-  token?: string; // Auth token (supports ${ENV_VAR} interpolation)
-  projectId?: string; // Provider project identifier
-  options?: Record<string, unknown>; // Adapter-specific options
-};
-```
-
-### `EnvTypegenEnvironmentConfig`
-
-Shape of each entry in the `environments` map:
-
-```typescript
-type EnvTypegenEnvironmentConfig = {
-  source: string | string[]; // Provider key, "local", or a chain of sources
-  targets?: string[]; // Provider-specific target alias(es)
-  metadata?: Record<string, unknown>; // Provider-specific extension point
-};
-```
-
-### `EnvTypegenRuleSet`
-
-Base validation policy rules. Used directly in `rules` or as values in `perEnvironment`:
-
-```typescript
-type EnvTypegenRuleSet = {
-  strict?: boolean; // Treat undeclared vars as errors (default: true)
-  allowExtra?: boolean; // Allow vars not in contract (overrides strict for extras)
-  requireAll?: boolean; // Require all contract vars to be present
-};
-```
-
-### `EnvTypegenRulesConfig`
-
-Extends `EnvTypegenRuleSet` with optional per-environment overrides:
-
-```typescript
-type EnvTypegenRulesConfig = EnvTypegenRuleSet & {
-  perEnvironment?: Record<string, EnvTypegenRuleSet>;
-};
-```
-
-### `EnvTypegenPolicyPackLockConfig`
-
-Controls lockfile integrity for installed policy packs:
-
-```typescript
-type EnvTypegenPolicyPackLockConfig = {
-  path?: string; // Path to the lock file used by policy pack resolution
-  strict?: boolean; // Fail when a referenced pack has no lock entry (default: true)
-};
-```
-
-### `EnvTypegenPolicyPackFetchConfig`
-
-Controls remote pack fetch behavior:
-
-```typescript
-type EnvTypegenPolicyPackFetchConfig = {
-  timeoutMs?: number; // HTTP fetch timeout in milliseconds
-  maxRetries?: number; // Retry count on network errors
-  retryDelayMs?: number; // Delay between retries
-  cacheTtlMs?: number; // Time-to-live for cached pack responses
-  cacheDir?: string; // Local cache directory path
-  offline?: boolean; // Disable remote fetch; use cache only
-};
-```
-
-### `EnvTypegenPolicyPackTrustConfig`
-
-Controls signature trust validation for policy packs:
-
-```typescript
-type EnvTypegenPolicyPackTrustConfig = {
-  mode?: "strict" | "tolerant"; // strict blocks missing or invalid signatures, tolerant allows unsigned packs
-  allowedSigners?: string[]; // Allowed signer identifiers
-  enforceExpiry?: boolean; // Reject packs with expired signatures
-  externalTrustRoot?: {
-    provider: "aws-kms" | "gcp-kms" | "hashicorp-vault" | "external";
-    keyringPath?: string; // Keyring document used as the trust root source
-  };
-};
-```
-
-### `EnvTypegenPolicyDistributionConfig`
-
-Controls policy distribution channel and sink for governance rollout:
-
-```typescript
-type EnvTypegenPolicyDistributionConfig = {
-  channel?: PolicyDistributionChannel; // "dev" | "stage" | "prod"
-  sink?: PolicyDistributionSink; // "local" | "s3" | "github-packages"
-  destination?: string; // Sink-specific target path or URL
-};
-```
-
-See the [Policy Packs](/docs/policy-packs) page for promotion channel rules.
-
-### `EnvTypegenTemplatesConfig`
-
-Default values used during multi-repo bootstrap orchestration:
-
-```typescript
-type EnvTypegenTemplatesConfig = {
-  defaultTemplate?: "web-app" | "library"; // Used when a fleet manifest entry omits `template`
-  defaultEnforcementLevel?: "advisory" | "standard" | "strict";
-  defaultPolicyChannel?: "dev" | "stage" | "prod";
-};
-```
-
-### `EnvTypegenWritePolicyConfig`
-
-Write controls for `sync-apply` runtime behavior:
-
-```typescript
-type EnvTypegenWritePolicyConfig = {
-  enableApply?: boolean; // Master switch for write operations
-  protectedEnvironments?: string[]; // Environments that require protected branch execution
-  requirePreflight?: boolean; // Require preflight report before apply
-  auditLogPath?: string; // Path to write the apply audit log
-  confirmationNonceStorePath?: string; // Directory that records used confirmation tokens (default: .env-typegen/confirmation-nonces)
-  // executionBudget, sloPolicy, incidentState — see Operations and
-  // Governance Chaos and SLO pages for their shapes and usage
-};
-```
-
-> `executionBudget`, `sloPolicy`, and `incidentState` reference governance-layer
-> types that are not re-exported from the main package entry point.
-> See [Operations](/docs/operations) and [Governance Chaos and SLO](/docs/governance-chaos-and-slo)
-> for their shapes and usage.
+- Paths in flags are resolved from your current working directory.
+- Paths in the config file are resolved from the directory of that file.
 
 ## FAQ
 

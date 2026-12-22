@@ -58,7 +58,7 @@ export async function generateMetadata({
   const metadataDescription =
     baseDescription.length >= 140
       ? baseDescription
-      : `${baseDescription} Learn how to generate typed environment contracts, validate runtime configuration, and enforce CI governance with ${APP_NAME}.`;
+      : `${baseDescription} Learn how to generate typed environment contracts, validate runtime configuration, and check environments in CI with ${APP_NAME}.`;
   const metadataTitle = `${page.data.title} | ${APP_NAME} documentation`;
 
   return {

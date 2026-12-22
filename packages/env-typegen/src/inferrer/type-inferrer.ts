@@ -41,10 +41,3 @@ export function inferType(key: string, value: string, options?: InferTypeOptions
 
   return options?.fallbackType ?? "string";
 }
-
-export function inferTypesFromParsedVars(
-  parsed: { vars: Array<{ key: string; rawValue: string }> },
-  options?: InferTypeOptions,
-): EnvVarType[] {
-  return parsed.vars.map((item) => inferType(item.key, item.rawValue, options));
-}

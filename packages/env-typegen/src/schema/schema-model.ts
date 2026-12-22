@@ -16,10 +16,6 @@ export type EnvVarRuntime = "server" | "client" | "edge";
  * A single entry in the env contract: the canonical, authoritative declaration
  * for one environment variable.
  *
- * In contract-first mode (`schemaMode: "contract-first"`) this is the source of
- * truth. The inference engine acts only as a fallback when no contract entry
- * exists for a given variable.
- *
  * @public
  */
 export type EnvContractEntry = {
@@ -50,7 +46,6 @@ export type EnvContractEntry = {
  * The full environment contract — a collection of all declared variables
  * and their expected shape.
  *
- * Used as the source of truth in contract-first mode (`schemaMode: "contract-first"`).
  * Create a contract file at `env.contract.ts` and define this with {@link defineContract}
  * from the schema loader for type safety.
  *

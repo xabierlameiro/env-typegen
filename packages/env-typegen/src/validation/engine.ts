@@ -28,11 +28,6 @@ type DiffEnvironmentSourcesOptions = {
   debugValues: boolean;
 };
 
-type BuildDoctorReportOptions = {
-  checkReport: ValidationReport;
-  diffReport: ValidationReport;
-};
-
 // Dots are excluded from each domain-segment class so that the literal \.
 // separators are unambiguous, eliminating super-linear backtracking.
 const EMAIL_RE = /^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/;
@@ -219,11 +214,7 @@ function dedupeIssues(issues: ValidationIssue[]): ValidationIssue[] {
   return unique;
 }
 
-function buildReport(
-  env: string,
-  issues: ValidationIssue[],
-  recommendations?: string[],
-): ValidationReport {
+function buildReport(env: string, issues: ValidationIssue[]): ValidationReport {
   const dedupedIssues = dedupeIssues(issues);
   const errors = dedupedIssues.filter((item) => item.severity === "error").length;
   const warnings = dedupedIssues.filter((item) => item.severity === "warning").length;
@@ -242,7 +233,6 @@ function buildReport(
       env,
       timestamp: new Date().toISOString(),
     },
-    ...(recommendations !== undefined && recommendations.length > 0 && { recommendations }),
   };
 }
 
@@ -527,39 +517,4 @@ export function diffEnvironmentSources(options: DiffEnvironmentSourcesOptions): 
   }
 
   return buildReport("diff", issues);
-}
-
-function buildRecommendations(issues: ValidationIssue[]): string[] {
-  const codes = new Set<IssueCode>(issues.map((item) => item.code));
-  const recommendations: string[] = [];
-
-  if (codes.has("ENV_MISSING")) {
-    recommendations.push("Add missing required variables to each target environment.");
-  }
-  if (codes.has("ENV_EXTRA")) {
-    recommendations.push(
-      "Remove undeclared variables or add them to env.contract.ts intentionally.",
-    );
-  }
-  if (codes.has("ENV_INVALID_TYPE") || codes.has("ENV_INVALID_VALUE")) {
-    recommendations.push(
-      "Normalize variable values so they match the expected contract types and constraints.",
-    );
-  }
-  if (codes.has("ENV_CONFLICT")) {
-    recommendations.push("Align variable semantics across environments to avoid drift.");
-  }
-  if (codes.has("ENV_SECRET_EXPOSED")) {
-    recommendations.push(
-      "Move secret variables to server-only scope and avoid NEXT_PUBLIC_ exposure for secrets.",
-    );
-  }
-
-  return recommendations;
-}
-
-export function buildDoctorReport(options: BuildDoctorReportOptions): ValidationReport {
-  const merged = [...options.checkReport.issues, ...options.diffReport.issues];
-  const recommendations = buildRecommendations(merged);
-  return buildReport("doctor", merged, recommendations);
 }

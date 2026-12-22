@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  buildDoctorReport,
-  diffEnvironmentSources,
-  validateAgainstContract,
-} from "../../src/validation/engine.js";
+import { diffEnvironmentSources, validateAgainstContract } from "../../src/validation/engine.js";
 import type { EnvContract } from "../../src/validation/types.js";
 
 const contract: EnvContract = {
@@ -133,30 +129,6 @@ describe("validation engine", () => {
     expect(report.status).toBe("fail");
     expect(report.issues.some((issue) => issue.code === "ENV_CONFLICT")).toBe(true);
     expect(report.issues.some((issue) => issue.code === "ENV_MISSING")).toBe(true);
-  });
-
-  it("should merge check and diff reports into doctor report with recommendations", () => {
-    const checkReport = validateAgainstContract({
-      contract,
-      values: { DATABASE_URL: "", PORT: "3000", NEXT_PUBLIC_API_URL: "https://api.example.com" },
-      environment: "local",
-      strict: true,
-      debugValues: false,
-    });
-    const diffReport = diffEnvironmentSources({
-      contract,
-      strict: true,
-      debugValues: false,
-      sources: {
-        ".env": { DATABASE_URL: "https://db.example.com", PORT: "3000" },
-        ".env.production": { DATABASE_URL: "https://db.example.com", PORT: "3000" },
-      },
-    });
-
-    const doctor = buildDoctorReport({ checkReport, diffReport });
-
-    expect(doctor.recommendations?.length).toBeGreaterThan(0);
-    expect(doctor.status).toBe("fail");
   });
 
   describe("D2 — empty values (KEY=) must not be treated as missing", () => {
