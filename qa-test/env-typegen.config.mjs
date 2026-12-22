@@ -6,6 +6,5 @@ export default defineConfig({
   generators: ["typescript", "zod"],
   format: true,
   schemaFile: "env.contract.mjs",
-  strict: true,
   diffTargets: [".env.valid", ".env.staging", ".env.example"],
 });

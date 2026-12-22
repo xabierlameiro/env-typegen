@@ -46,16 +46,17 @@ Automatically re-generates on every change to your `.env.example`:
 env-typegen -i .env.example -o env.generated.ts -f ts --watch
 ```
 
-## 4) Create a validation contract
+## 4) Create a contract
 
-Create `env.contract.mjs` in your project root:
+Your `.env.example` already works as one. For defaults, or to keep the rules out of the example, create
+`env.contract.mjs` in your project root. `generate`, `check` and `diff` then use it instead:
 
 ```typescript
 import { defineContract } from "@xlameiro/env-typegen";
 
 export default defineContract({
   vars: [
-    { name: "PORT", expectedType: "number", required: true },
+    { name: "PORT", expectedType: "number", required: false, default: "3000" },
     { name: "NEXT_PUBLIC_APP_URL", expectedType: "url", required: true },
   ],
 });
@@ -68,7 +69,7 @@ export default defineContract({
 env-typegen check --env .env --contract env.contract.mjs
 
 # Compare drift across multiple sources
-env-typegen diff --targets .env,.env.example,.env.production --contract env.contract.mjs
+env-typegen diff --targets .env,.env.production --contract env.contract.mjs
 ```
 
 Both return exit code `1` when they find an error, so they can block a merge.
@@ -79,10 +80,7 @@ Both return exit code `1` when they find an error, so they can block a merge.
 env-typegen check --env .env --json=pretty --output-file reports/env-check.json
 ```
 
-For direct Node.js runtime execution, prefer `.mjs` or `.js` for contract files.
-TypeScript contract files (`.ts`) require a runtime loader such as `tsx` or `ts-node`.
-
-Strict mode is enabled by default for validation commands. Use `--no-strict` to downgrade undeclared variables to warnings.
+Variables that the contract does not declare are warnings. Use `--max-warnings 0` to fail on them.
 
 All command paths (`--env`, `--contract`, `--targets`, and `--output-file`) are resolved from your current working directory.
 
@@ -101,4 +99,4 @@ No. You can start with one format and add more over time with repeated `--format
 
 ### What if I do not have `env.contract.mjs` yet?
 
-env-typegen can bootstrap from `.env.example`, but an explicit contract also checks enums and ranges.
+env-typegen deduces it from `.env.example` and its annotations. A contract file also adds defaults.

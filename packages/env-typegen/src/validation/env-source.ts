@@ -1,36 +1,20 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
-
 import { parseEnvFileContent } from "../parser/env-parser.js";
-import { warn } from "../utils/logger.js";
+import { readEnvFile } from "../utils/file.js";
 import { emitParserWarnings } from "../utils/parser-warnings.js";
 
-type LoadEnvSourceOptions = {
-  filePath: string;
-  allowMissing?: boolean;
+export type EnvFile = {
+  values: Record<string, string>;
+  /** Variables that the file itself marks with `@secret`. */
+  secrets: ReadonlySet<string>;
 };
 
-export async function loadEnvSource(
-  options: LoadEnvSourceOptions,
-): Promise<Record<string, string>> {
-  const resolvedPath = path.resolve(options.filePath);
-  try {
-    const content = await readFile(resolvedPath, "utf8");
-    const parsed = parseEnvFileContent(content, options.filePath);
-    emitParserWarnings(parsed);
-    return Object.fromEntries(parsed.vars.map(({ key, rawValue }) => [key, rawValue]));
-  } catch (error_) {
-    if (
-      options.allowMissing === true &&
-      error_ instanceof Error &&
-      "code" in error_ &&
-      error_.code === "ENOENT"
-    ) {
-      // UX-02: warn explicitly so users know the file is absent instead of silently
-      // treating a typo'd path as an empty environment.
-      warn(`Target file not found: ${options.filePath} — treating as empty`);
-      return {};
-    }
-    throw error_;
-  }
+/** Reads an env file. Throws when it does not exist. */
+export async function loadEnvSource(filePath: string): Promise<EnvFile> {
+  const parsed = parseEnvFileContent(await readEnvFile(filePath), filePath);
+  emitParserWarnings(parsed);
+  const secrets = parsed.vars.filter(({ isSecret }) => isSecret === true);
+  return {
+    values: Object.fromEntries(parsed.vars.map(({ key, rawValue }) => [key, rawValue])),
+    secrets: new Set(secrets.map(({ key }) => key)),
+  };
 }

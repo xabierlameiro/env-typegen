@@ -1,18 +1,25 @@
 import { watch } from "chokidar";
-import { existsSync } from "node:fs";
-import path from "node:path";
 
-import { CONFIG_FILE_NAMES, loadConfig } from "./config.js";
 import type { RunGenerateOptions } from "./pipeline.js";
 import { runGenerate } from "./pipeline.js";
 import { error, log } from "./utils/logger.js";
 
 type WatchOptions = {
-  inputPath: string | string[];
   runOptions: RunGenerateOptions;
-  /** CWD used to locate the config file; defaults to process.cwd(). */
-  cwd?: string;
+  /** Configuration files that can change the options. */
+  configPaths: string[];
+  /** Calculates the options again, with the configuration of that moment. */
+  reload: () => Promise<RunGenerateOptions>;
 };
+
+/** Files to watch: the contract, or the env files it is deduced from. */
+function listSources({ contract, input = [] }: RunGenerateOptions): string[] {
+  return [contract ?? input].flat();
+}
+
+function report(err: unknown): string {
+  return err instanceof Error ? err.message : JSON.stringify(err);
+}
 
 /** Debounced wrapper: the inner function is called at most once per `delay` ms. */
 function debounce<TArgs extends unknown[]>(
@@ -29,71 +36,46 @@ function debounce<TArgs extends unknown[]>(
   };
 }
 
-export function startWatch({ inputPath, runOptions, cwd = process.cwd() }: WatchOptions): void {
-  // Fail fast if any input file does not exist — do not start a watcher that would never fire.
-  const inputPaths = Array.isArray(inputPath) ? inputPath : [inputPath];
-  for (const singlePath of inputPaths) {
-    if (!existsSync(singlePath)) {
-      error(`File not found: ${singlePath}`);
-      // `return` so that in test environments where process.exit is mocked,
-      // execution stops here instead of falling through to startWatch logic.
-      return process.exit(1);
-    }
-  }
+export function startWatch({ runOptions, configPaths, reload }: WatchOptions): void {
+  let current = runOptions;
+  let sources = listSources(current);
 
-  const inputLabel = Array.isArray(inputPath) ? inputPath.join(", ") : inputPath;
-  log(`Watching ${inputLabel} for changes...`);
+  const generate = (): void => {
+    void runGenerate(current).catch((err: unknown) => error(report(err)));
+  };
 
-  // Run once immediately on start
-  void runGenerate(runOptions).catch((err: unknown) => {
-    const message = err instanceof Error ? err.message : JSON.stringify(err);
-    error(message);
-  });
+  log(`Watching ${sources.join(", ")} for changes...`);
+  generate();
 
   const handleChange = debounce((eventPath: string) => {
     log(`${eventPath} changed, regenerating...`);
-    void runGenerate(runOptions).catch((err: unknown) => {
-      const message = err instanceof Error ? err.message : JSON.stringify(err);
-      error(message);
-    });
+    generate();
   }, 200);
 
-  const handleConfigChange = debounce(async (eventPath: string) => {
-    log(`Config file ${eventPath} changed, reloading...`);
-    try {
-      const reloaded = await loadConfig(cwd);
-      if (reloaded) {
-        // Apply updated generators/format/inferenceRules settings from the new config
-        runOptions.generators = reloaded.generators ?? runOptions.generators;
-        runOptions.format = reloaded.format ?? runOptions.format;
-        if (reloaded.inferenceRules !== undefined) {
-          runOptions.inferenceRules = reloaded.inferenceRules;
-        }
-        if (reloaded.output !== undefined) {
-          runOptions.output = reloaded.output;
-        }
-      }
-      void runGenerate(runOptions).catch((err: unknown) => {
-        const message = err instanceof Error ? err.message : JSON.stringify(err);
-        error(message);
-      });
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : JSON.stringify(err);
-      error(`Failed to reload config: ${message}`);
-    }
-  }, 200);
-
-  // Watch the input file — fire on create, modify, or delete+recreate
-  const inputWatcher = watch(inputPath, { persistent: true });
+  // Fires on create, modify, or delete and recreate.
+  const inputWatcher = watch(sources, { persistent: true, ignoreInitial: true });
   for (const event of ["add", "change", "unlink"] as const) {
     inputWatcher.on(event, handleChange);
   }
 
-  // Watch config files so changes take effect without restarting
-  const configPaths = CONFIG_FILE_NAMES.map((name) => path.resolve(cwd, name));
+  const handleConfigChange = debounce(async (eventPath: string) => {
+    log(`Config file ${eventPath} changed, reloading...`);
+    try {
+      current = await reload();
+    } catch (err: unknown) {
+      error(`Failed to reload config: ${report(err)}`);
+      return;
+    }
+    const next = listSources(current);
+    inputWatcher.unwatch(sources.filter((source) => !next.includes(source)));
+    inputWatcher.add(next.filter((source) => !sources.includes(source)));
+    sources = next;
+    generate();
+  }, 200);
+
   const configWatcher = watch(configPaths, { persistent: true, ignoreInitial: true });
   for (const event of ["add", "change"] as const) {
-    configWatcher.on(event, (eventPath: string) => handleConfigChange(eventPath));
+    configWatcher.on(event, (eventPath: string) => void handleConfigChange(eventPath));
   }
 
   process.on("SIGINT", () => {

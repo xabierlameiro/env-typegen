@@ -38,7 +38,7 @@ env-typegen generates code from your env file and checks your environments again
 pnpm add -D @xlameiro/env-typegen
 env-typegen --input .env.example --output env.generated.ts --format ts
 
-# Validate one env source against a contract (strict by default)
+# Validate one env source against a contract
 env-typegen check --env .env --contract env.contract.mjs
 
 # Compare two environments

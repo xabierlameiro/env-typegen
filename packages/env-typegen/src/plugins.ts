@@ -1,8 +1,9 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
 
-import type { EnvContract, ValidationReport } from "./validation/types.js";
+import type { EnvContract } from "./schema/schema-model.js";
+import { importModule } from "./utils/import-module.js";
+import type { ValidationReport } from "./validation/types.js";
 
 export type EnvTypegenPlugin = {
   name: string;
@@ -20,11 +21,6 @@ type LoadPluginsOptions = {
   pluginPaths: string[];
   configPlugins?: PluginReference[];
   cwd?: string;
-};
-
-type PluginModule = {
-  default?: unknown;
-  plugin?: unknown;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -51,7 +47,7 @@ async function loadPluginFromPath(pluginPath: string, cwd: string): Promise<EnvT
   if (!existsSync(resolvedPath)) {
     throw new Error(`Plugin not found: ${pluginPath}`);
   }
-  const moduleValue = (await import(pathToFileURL(resolvedPath).href)) as PluginModule;
+  const moduleValue = await importModule(resolvedPath);
   const candidate = moduleValue.default ?? moduleValue.plugin;
   if (isPlugin(candidate)) return candidate;
   throw new Error(
@@ -85,6 +81,22 @@ export async function loadPlugins(options: LoadPluginsOptions): Promise<EnvTypeg
   return plugins;
 }
 
+/** Rejects what a plugin returned, for example a promise. Never shows it: it can hold secrets. */
+function assertResult(isValid: boolean, plugin: EnvTypegenPlugin, expected: string): void {
+  if (isValid) return;
+  throw new Error(`The plugin ${plugin.name} is not valid: ${expected}, without a promise.`);
+}
+
+function isTextRecord(value: unknown): value is Record<string, string> {
+  if (!isRecord(value) || value instanceof Promise) return false;
+  return Object.values(value).every((item) => typeof item === "string");
+}
+
+function isReport(value: unknown): value is ValidationReport {
+  if (!isRecord(value) || !isRecord(value.summary) || !Array.isArray(value.issues)) return false;
+  return value.status === "ok" || value.status === "fail";
+}
+
 export function applyContractPlugins(
   contract: EnvContract,
   plugins: readonly EnvTypegenPlugin[],
@@ -93,6 +105,8 @@ export function applyContractPlugins(
   for (const plugin of plugins) {
     if (plugin.transformContract === undefined) continue;
     next = plugin.transformContract(next);
+    const isContract = isRecord(next) && Array.isArray(next.vars);
+    assertResult(isContract, plugin, "transformContract has to return `{ vars: [...] }`");
   }
   return next;
 }
@@ -105,6 +119,11 @@ export function applySourcePlugins(
   for (const plugin of plugins) {
     if (plugin.transformSource === undefined) continue;
     next = plugin.transformSource({ environment: params.environment, values: next });
+    assertResult(
+      isTextRecord(next),
+      plugin,
+      "transformSource has to return an object with only texts",
+    );
   }
   return next;
 }
@@ -117,6 +136,7 @@ export function applyReportPlugins(
   for (const plugin of plugins) {
     if (plugin.transformReport === undefined) continue;
     next = plugin.transformReport(next);
+    assertResult(isReport(next), plugin, "transformReport has to return a report");
   }
   return next;
 }

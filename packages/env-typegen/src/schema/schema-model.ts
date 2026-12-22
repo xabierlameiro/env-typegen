@@ -25,17 +25,20 @@ export type EnvContractEntry = {
   expectedType: EnvVarType;
   /** Whether this variable must be present. Overrides inference-based required detection. */
   required: boolean;
-  /** Static default value used when the variable is absent from the env file. */
+  /**
+   * Value used when the variable is missing or empty, as text. It wins over `required`, has to
+   * follow the rules of the variable, and a secret cannot have one.
+   */
   default?: string;
   /** Allowed literal values for `enum`-typed variables (e.g. `["development", "staging", "production"]`). */
   enumValues?: string[];
   /** Numeric range constraints for `number`-typed variables. */
   constraints?: { min?: number; max?: number };
-  /** Which runtime this variable is available to. Used to enforce NEXT_PUBLIC_ boundaries. */
+  /** Where the variable is available. A secret with `client` is an error. */
   runtime?: EnvVarRuntime;
   /**
-   * When true, the variable's value is never included in reports, logs, or
-   * generated type file comments — it is treated as a secret.
+   * When true, no report includes the value, not even with `--debug-values`. When omitted, it
+   * depends on the name: `STRIPE_SECRET_KEY` counts as a secret.
    */
   isSecret?: boolean;
   /** Human-readable description used in documentation generation and error messages. */
@@ -46,8 +49,7 @@ export type EnvContractEntry = {
  * The full environment contract — a collection of all declared variables
  * and their expected shape.
  *
- * Create a contract file at `env.contract.ts` and define this with {@link defineContract}
- * from the schema loader for type safety.
+ * Create a contract file at `env.contract.mjs` and define this with `defineContract`.
  *
  * @public
  */

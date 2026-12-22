@@ -11,7 +11,6 @@ export default defineConfig({
   generators: ["typescript", "zod"],
   format: true,
   schemaFile: "env.contract.mjs",
-  strict: true,
   diffTargets: [".env", ".env.example", ".env.production"],
   plugins: ["./plugins/custom-validator.mjs"],
 });
@@ -19,4 +18,5 @@ export default defineConfig({
 
 CLI flags override config values when both are provided.
 
-When `--contract` is omitted, env-typegen auto-discovers `env.contract.mjs` or `env.contract.js`.
+When `--contract` is omitted, env-typegen looks for `env.contract.ts`, `.mts`, `.mjs` or `.js`, and then
+for `.env.example`. `schemaFile` and `input` go before both.

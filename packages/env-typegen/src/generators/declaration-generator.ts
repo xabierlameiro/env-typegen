@@ -1,13 +1,14 @@
-import type { ParsedEnvFile } from "../parser/types.js";
 import {
   GENERATED_HEADER,
+  type GeneratorInput,
+  type GeneratorOptions,
   processEnvInterface,
   sourceComment,
   toVariableModels,
 } from "./variable-model.js";
 
 /**
- * Generates an ambient `.d.ts` declaration file from a parsed .env.example.
+ * Generates an ambient `.d.ts` declaration file from a contract or a parsed env file.
  *
  * Output is a pure `NodeJS.ProcessEnv` augmentation — no `export type` statements.
  * This makes the file valid as a global ambient declaration that can be dropped
@@ -34,15 +35,14 @@ import {
  * - `ProcessEnv` types every variable as text (runtime reality), and `@enum` as its literals
  * - `NODE_ENV` and `TZ` are left out because `@types/node` and Next.js declare them
  * - Number and boolean vars include an inline coercion hint comment
- * - `annotatedType` takes precedence over `inferredType`
  */
-export function generateDeclaration(parsed: ParsedEnvFile): string {
+export function generateDeclaration(input: GeneratorInput, options: GeneratorOptions = {}): string {
   const lines = [
     GENERATED_HEADER,
-    sourceComment(parsed),
+    ...sourceComment(input, options.source),
     "",
     "declare namespace NodeJS {",
-    ...processEnvInterface(toVariableModels(parsed)).map((line) => `  ${line}`),
+    ...processEnvInterface(toVariableModels(input)).map((line) => `  ${line}`),
     "}",
   ];
   return lines.join("\n") + "\n";

@@ -1,6 +1,7 @@
-import type { ParsedEnvFile } from "../parser/types.js";
 import {
   GENERATED_HEADER,
+  type GeneratorInput,
+  missingValueSuffix,
   schemaDeclarations,
   toSchemaExpression,
   toVariableModels,
@@ -10,12 +11,11 @@ import {
 function toProperty(model: VariableModel): string {
   const describe =
     model.description === undefined ? "" : `.describe(${JSON.stringify(model.description)})`;
-  const optional = model.isOptional ? ".optional()" : "";
-  return `    ${model.propertyName}: ${toSchemaExpression(model)}${describe}${optional},`;
+  return `    ${model.propertyName}: ${toSchemaExpression(model)}${describe}${missingValueSuffix(model)},`;
 }
 
 /**
- * Generates a `@t3-oss/env-nextjs` configuration file from a parsed .env.example.
+ * Generates a `@t3-oss/env-nextjs` configuration file from a contract or a parsed env file.
  *
  * Output structure:
  * ```
@@ -33,12 +33,11 @@ function toProperty(model: VariableModel): string {
  * - `server:` is omitted when there are no server-side vars
  * - `client:` is omitted when there are no client-side vars (NEXT_PUBLIC_ prefix)
  * - `runtimeEnv:` always includes all vars
- * - `annotatedType` takes precedence over `inferredType`
- * - Optional vars have `.optional()` appended
+ * - Optional vars have `.optional()` appended, and vars with a default `.default(value)`
  * - Vars with a description have `.describe("text")` appended (before `.optional()`)
  */
-export function generateT3Env(parsed: ParsedEnvFile): string {
-  const models = toVariableModels(parsed);
+export function generateT3Env(input: GeneratorInput): string {
+  const models = toVariableModels(input);
   const serverVars = models.filter(({ isClientSide }) => !isClientSide);
   const clientVars = models.filter(({ isClientSide }) => isClientSide);
   const helpers = schemaDeclarations(models);

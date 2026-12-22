@@ -26,9 +26,8 @@ const PROBES: Record<string, Probe> = {
     command: "generate",
     value: '[{ id: "x", priority: 0, match: (key) => key === "PORT", type: "boolean" }]',
   },
-  schemaFile: { command: "check", value: '"other.contract.mjs"' },
-  strict: { command: "check", value: "false" },
-  diffTargets: { command: "diff", value: '["other.env"]' },
+  schemaFile: { command: "generate", value: '"other.contract.mjs"' },
+  diffTargets: { command: "diff", value: '["other.env", ".env"]' },
   plugins: {
     command: "check",
     value: '[{ name: "x", transformSource: () => ({ PORT: "invalid" }) }]',
@@ -48,7 +47,6 @@ describe("configuration keys", () => {
       writeFile(path.join(dir, ".env"), "PORT=3000\nEXTRA=1\n"),
       writeFile(path.join(dir, ".env.production"), "PORT=3000\n"),
       writeFile(path.join(dir, "other.env"), "OTHER=1\n"),
-      writeFile(path.join(dir, "env.contract.mjs"), contract("PORT")),
       writeFile(path.join(dir, "other.contract.mjs"), contract("OTHER")),
     ]);
     process.chdir(dir);

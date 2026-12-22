@@ -56,6 +56,7 @@ Main exports include:
 - Generators: `generateTypeScriptTypes`, `generateZodSchema`, `generateT3Env`, `generateDeclaration`
 - Pipeline: `runGenerate`
 - Configuration and contract: `defineConfig`, `loadConfig`, `defineContract`, `loadContract`
+- Validation: `validateEnv`
 
 ## Audience
 

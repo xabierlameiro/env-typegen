@@ -187,10 +187,10 @@ Write them in the comment lines right above the variable:
 | `@optional`            | The variable is optional, even with an example value                         |
 | `@type <type>`         | `string`, `number`, `boolean`, `url`, `email`, `json`, `semver` or `unknown` |
 | `@enum a,b,c`          | Only these values are valid                                                  |
-| `@min <n>`, `@max <n>` | Range of a number, in `zod` and `t3`                                         |
+| `@min <n>`, `@max <n>` | Range of a number, in `zod`, `t3` and `check`                                |
 | `@description <text>`  | Text for editor tooltips. Without it, the first comment line is used         |
 | `@runtime <scope>`     | `server`, `client` or `edge`                                                 |
-| `@secret`              | The value is left out of reports                                             |
+| `@secret`              | No report includes the value                                                 |
 
 Without `@required` or `@optional`, a variable is required when it has an example value.
 

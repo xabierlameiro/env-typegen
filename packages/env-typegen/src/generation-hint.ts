@@ -13,7 +13,7 @@ export function generationHint(output: PlannedOutput, cwd: string): string[] {
     case "declaration": {
       const variable = output.variables.find((item) => isDeclaredInProcessEnv(item));
       if (variable === undefined) return [];
-      const type = `${variable.processEnvType}${variable.isOptional ? " | undefined" : ""}`;
+      const type = `${variable.processEnvType}${variable.isOptionalInProcessEnv ? " | undefined" : ""}`;
       return [`${variable.processEnvAccess}; // ${type}`];
     }
     case "zod":

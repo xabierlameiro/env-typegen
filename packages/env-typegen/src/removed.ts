@@ -12,6 +12,8 @@ const NO_PROVIDER_SYNC =
   "env-typegen no longer connects to providers or writes to them. Use the CLI of your provider.";
 const NO_GOVERNANCE = "Policies and rollouts were removed. Delete it.";
 const NEVER_READ = "It had no effect. Delete it.";
+const UNDECLARED_ARE_WARNINGS =
+  "Undeclared variables are always warnings. Use `--max-warnings 0` to fail on them.";
 
 /** Commands that existed in an earlier version. Kept until 2.0. */
 export const REMOVED_COMMANDS: Readonly<Record<string, Removal>> = {
@@ -34,7 +36,7 @@ export const REMOVED_COMMANDS: Readonly<Record<string, Removal>> = {
 export const REMOVED_CONFIG_KEYS: Readonly<Record<string, Removal>> = {
   version: { since: "0.4.0", instead: NEVER_READ },
   schemaMode: { since: "0.4.0", instead: NEVER_READ },
-  rules: { since: "0.4.0", instead: "It had no effect. Use `strict`." },
+  rules: { since: "0.4.0", instead: "It had no effect. Delete it." },
   environments: { since: "0.4.0", instead: "It had no effect. Use `diffTargets`." },
   providers: { since: "0.4.0", instead: NO_PROVIDER_SYNC },
   writePolicy: { since: "0.4.0", instead: NO_PROVIDER_SYNC },
@@ -44,6 +46,14 @@ export const REMOVED_CONFIG_KEYS: Readonly<Record<string, Removal>> = {
   policyPackTrust: { since: "0.4.0", instead: NO_GOVERNANCE },
   policyDistribution: { since: "0.4.0", instead: NO_GOVERNANCE },
   templates: { since: "0.4.0", instead: NO_GOVERNANCE },
+  strict: { since: "0.4.0", instead: UNDECLARED_ARE_WARNINGS },
+};
+
+/** Options of `check` and `diff` that existed in an earlier version. Kept until 2.0. */
+export const REMOVED_OPTIONS: Readonly<Record<string, Removal>> = {
+  "--strict": { since: "0.4.0", instead: UNDECLARED_ARE_WARNINGS },
+  "--no-strict": { since: "0.4.0", instead: UNDECLARED_ARE_WARNINGS },
+  "--example": { since: "0.4.0", instead: "Use `--input`." },
 };
 
 /** Throws when `command` is one that an earlier version had. */
@@ -55,6 +65,19 @@ export function assertCommandNotRemoved(command: string | undefined): void {
     `The \`${command}\` command was removed in ${removal.since}. ${removal.instead}\n` +
       `Migration guide: ${MIGRATION_GUIDE_URL}`,
   );
+}
+
+/** Throws when `argv` has an option that an earlier version had. */
+export function assertOptionsNotRemoved(argv: readonly string[]): void {
+  for (const argument of argv) {
+    const name = argument.split("=")[0] ?? "";
+    const removal = Object.hasOwn(REMOVED_OPTIONS, name) ? REMOVED_OPTIONS[name] : undefined;
+    if (removal === undefined) continue;
+    throw new Error(
+      `The \`${name}\` option was removed in ${removal.since}. ${removal.instead}\n` +
+        `Migration guide: ${MIGRATION_GUIDE_URL}`,
+    );
+  }
 }
 
 /** Throws one error that names every removed key that `config` still sets. */

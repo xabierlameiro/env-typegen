@@ -13,10 +13,15 @@ export const EMAIL_RE = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
 export const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/;
 
 /** The texts that `z.stringbool()` accepts, ignoring case. */
-const BOOLEAN_TEXTS = new Set([
-  ...["true", "1", "yes", "on", "y", "enabled"],
-  ...["false", "0", "no", "off", "n", "disabled"],
-]);
+const TRUE_TEXTS = new Set(["true", "1", "yes", "on", "y", "enabled"]);
+const FALSE_TEXTS = new Set(["false", "0", "no", "off", "n", "disabled"]);
+
+/** The boolean that `z.stringbool()` returns, or `undefined` when it rejects the text. */
+export function parseBoolean(value: string): boolean | undefined {
+  const text = value.toLowerCase();
+  if (TRUE_TEXTS.has(text)) return true;
+  return FALSE_TEXTS.has(text) ? false : undefined;
+}
 
 function isJsonObjectOrArray(value: string): boolean {
   try {
@@ -33,7 +38,7 @@ export function matchesType(type: EnvVarType, value: string): boolean {
     case "number":
       return NUMBER_RE.test(value) && Number.isFinite(Number(value));
     case "boolean":
-      return BOOLEAN_TEXTS.has(value.toLowerCase());
+      return parseBoolean(value) !== undefined;
     case "url":
       return URL_RE.test(value) && URL.canParse(value);
     case "email":

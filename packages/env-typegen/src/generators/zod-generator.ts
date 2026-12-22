@@ -1,6 +1,7 @@
-import type { ParsedEnvFile } from "../parser/types.js";
 import {
   GENERATED_HEADER,
+  type GeneratorInput,
+  missingValueSuffix,
   schemaDeclarations,
   toSchemaExpression,
   toVariableModels,
@@ -8,12 +9,12 @@ import {
 } from "./variable-model.js";
 
 function toProperty(model: VariableModel): string {
-  const expression = `${toSchemaExpression(model)}${model.isOptional ? ".optional()" : ""}`;
+  const expression = `${toSchemaExpression(model)}${missingValueSuffix(model)}`;
   return `  ${model.propertyName}: z.preprocess(emptyAsUndefined, ${expression}),`;
 }
 
 /**
- * Generates a Zod schema file from a parsed .env.example file.
+ * Generates a Zod schema file from a contract or a parsed env file.
  *
  * Output structure:
  * ```
@@ -36,11 +37,10 @@ function toProperty(model: VariableModel): string {
  * - Server-side vars (non-`NEXT_PUBLIC_`) go into `serverEnvSchema`
  * - Client-side vars (`NEXT_PUBLIC_` prefix) go into `clientEnvSchema`
  * - `envSchema` merges both shapes via object spread to avoid deprecated `.merge()`
- * - `annotatedType` takes precedence over `inferredType` when both are set
- * - An empty value counts as missing. `z.preprocess` has to stay outside `.optional()`
+ * - An empty value counts as missing. `z.preprocess` has to stay outside `.optional()` and `.default()`
  */
-export function generateZodSchema(parsed: ParsedEnvFile): string {
-  const models = toVariableModels(parsed);
+export function generateZodSchema(input: GeneratorInput): string {
+  const models = toVariableModels(input);
   const helpers =
     models.length === 0
       ? []

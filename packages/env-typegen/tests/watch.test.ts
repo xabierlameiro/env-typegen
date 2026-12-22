@@ -1,45 +1,26 @@
-import path from "node:path";
-
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import * as configModule from "../src/config.js";
-import type * as fsModule from "node:fs";
 import type * as pipelineModule from "../src/pipeline.js";
 import type * as loggerModule from "../src/utils/logger.js";
 import { startWatch } from "../src/watch.js";
 
-const { watchMock, runGenerateMock, loadConfigMock, logMock, errorMock, existsSyncMock } =
-  vi.hoisted(() => ({
-    watchMock: vi.fn(),
-    runGenerateMock: vi.fn<(...args: unknown[]) => Promise<void>>(),
-    loadConfigMock: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-    logMock: vi.fn<(message: string) => void>(),
-    errorMock: vi.fn<(message: string) => void>(),
-    existsSyncMock: vi.fn<(path: string) => boolean>(),
-  }));
+const { watchMock, runGenerateMock, reloadMock, logMock, errorMock } = vi.hoisted(() => ({
+  watchMock: vi.fn(),
+  runGenerateMock: vi.fn<(...args: unknown[]) => Promise<void>>(),
+  reloadMock: vi.fn<() => Promise<pipelineModule.RunGenerateOptions>>(),
+  logMock: vi.fn<(message: string) => void>(),
+  errorMock: vi.fn<(message: string) => void>(),
+}));
 
 vi.mock("chokidar", () => ({
   watch: watchMock,
 }));
-
-vi.mock("node:fs", async (importOriginal) => {
-  const actual = await importOriginal<typeof fsModule>();
-  return { ...actual, existsSync: existsSyncMock };
-});
 
 vi.mock("../src/pipeline.js", async (importOriginal) => {
   const actualModule = await importOriginal<typeof pipelineModule>();
   return {
     ...actualModule,
     runGenerate: runGenerateMock,
-  };
-});
-
-vi.mock("../src/config.js", async (importOriginal) => {
-  const actualModule = await importOriginal<typeof configModule>();
-  return {
-    ...actualModule,
-    loadConfig: loadConfigMock,
   };
 });
 
@@ -57,6 +38,8 @@ type WatchCallback = (eventPath: string) => void;
 type WatcherHarness = {
   onMock: ReturnType<typeof vi.fn>;
   closeMock: ReturnType<typeof vi.fn>;
+  addMock: ReturnType<typeof vi.fn>;
+  unwatchMock: ReturnType<typeof vi.fn>;
   on: (eventName: string, callback: WatchCallback) => WatcherHarness;
   close: () => Promise<void>;
   emit: (eventName: string, eventPath: string) => void;
@@ -100,6 +83,8 @@ function createWatcherHarness(): WatcherHarness {
   Object.assign(watcherHarness, {
     onMock,
     closeMock,
+    addMock: vi.fn(),
+    unwatchMock: vi.fn(),
     on: onMock as unknown as WatcherHarness["on"],
     close: closeMock,
     emit: (eventName: string, eventPath: string) => {
@@ -121,14 +106,17 @@ function getWatcherHarness(index: number): WatcherHarness {
   return watcherHarness;
 }
 
+const CONFIG_PATH = "/workspace/env-typegen.config.ts";
+
+function start(runOptions = createRunOptions()): void {
+  startWatch({ runOptions, configPaths: [CONFIG_PATH], reload: reloadMock });
+}
+
 describe("startWatch", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     watcherHarnesses.length = 0;
     sigintHandler = undefined;
-
-    // Default: all input paths exist so the existing tests pass unmodified.
-    existsSyncMock.mockReturnValue(true);
 
     watchMock.mockImplementation(() => {
       const watcherHarness = createWatcherHarness();
@@ -136,11 +124,13 @@ describe("startWatch", () => {
       return {
         on: watcherHarness.on,
         close: watcherHarness.close,
+        add: watcherHarness.addMock,
+        unwatch: watcherHarness.unwatchMock,
       };
     });
 
     runGenerateMock.mockResolvedValue(undefined);
-    loadConfigMock.mockResolvedValue(undefined);
+    reloadMock.mockResolvedValue(createRunOptions());
 
     vi.spyOn(process, "on").mockImplementation(((
       eventName: string,
@@ -162,11 +152,10 @@ describe("startWatch", () => {
   });
 
   it("should run once immediately and register input/config watchers", () => {
-    const runOptions = createRunOptions();
     const inputPaths = [".env.example", ".env.local.example"];
-    const cwd = "/workspace";
+    const runOptions = { ...createRunOptions(), input: inputPaths };
 
-    startWatch({ inputPath: inputPaths, runOptions, cwd });
+    start(runOptions);
 
     expect(logMock).toHaveBeenCalledWith(
       "Watching .env.example, .env.local.example for changes...",
@@ -175,10 +164,12 @@ describe("startWatch", () => {
     expect(runGenerateMock).toHaveBeenCalledWith(runOptions);
 
     expect(watchMock).toHaveBeenCalledTimes(2);
-    expect(watchMock).toHaveBeenNthCalledWith(1, inputPaths, { persistent: true });
+    expect(watchMock).toHaveBeenNthCalledWith(1, inputPaths, {
+      persistent: true,
+      ignoreInitial: true,
+    });
 
-    const configPaths = configModule.CONFIG_FILE_NAMES.map((name) => path.resolve(cwd, name));
-    expect(watchMock).toHaveBeenNthCalledWith(2, configPaths, {
+    expect(watchMock).toHaveBeenNthCalledWith(2, [CONFIG_PATH], {
       persistent: true,
       ignoreInitial: true,
     });
@@ -194,12 +185,11 @@ describe("startWatch", () => {
   });
 
   it("should debounce input changes and report generation errors", async () => {
-    const runOptions = createRunOptions();
     runGenerateMock
       .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce(new Error("input failed"));
 
-    startWatch({ inputPath: ".env.example", runOptions });
+    start();
 
     const inputWatcher = getWatcherHarness(0);
     inputWatcher.emit("change", "/tmp/.env.example");
@@ -216,66 +206,35 @@ describe("startWatch", () => {
   it("should stringify non-Error values from the initial run", async () => {
     runGenerateMock.mockRejectedValueOnce({ reason: "initial failure" });
 
-    startWatch({ inputPath: ".env.example", runOptions: createRunOptions() });
+    start();
     await Promise.resolve();
 
     expect(errorMock).toHaveBeenCalledWith('{"reason":"initial failure"}');
   });
 
-  it("should reload config changes and update run options", async () => {
-    const runOptions = createRunOptions();
-    const customRule: configModule.InferenceRule = {
-      id: "custom",
-      priority: 1,
-      match: (key: string) => key === "APP_MODE",
-      type: "string",
-    };
-
-    loadConfigMock.mockResolvedValue({
-      input: ".env.example",
-      generators: ["zod"],
-      format: false,
-      inferenceRules: [customRule],
-    });
+  it("should generate and watch what the new configuration says", async () => {
+    const reloaded = { ...createRunOptions(), input: undefined, contract: "env.contract.mjs" };
+    reloadMock.mockResolvedValue(reloaded as unknown as pipelineModule.RunGenerateOptions);
     runGenerateMock
       .mockResolvedValueOnce(undefined)
       .mockRejectedValueOnce({ reason: "regen failed" });
+    start();
 
-    startWatch({ inputPath: ".env.example", runOptions, cwd: "/workspace" });
-
-    const configWatcher = getWatcherHarness(1);
-    configWatcher.emit("change", "/workspace/env-typegen.config.ts");
+    getWatcherHarness(1).emit("change", CONFIG_PATH);
     await waitForDebounceWindow();
 
-    expect(logMock).toHaveBeenCalledWith(
-      "Config file /workspace/env-typegen.config.ts changed, reloading...",
-    );
-    expect(loadConfigMock).toHaveBeenCalledWith("/workspace");
-    expect(runOptions.generators).toEqual(["zod"]);
-    expect(runOptions.format).toBe(false);
-    expect(runOptions.inferenceRules).toEqual([customRule]);
+    expect(logMock).toHaveBeenCalledWith(`Config file ${CONFIG_PATH} changed, reloading...`);
+    expect(runGenerateMock).toHaveBeenLastCalledWith(reloaded);
     expect(runGenerateMock).toHaveBeenCalledTimes(2);
     expect(errorMock).toHaveBeenCalledWith('{"reason":"regen failed"}');
-  });
-
-  it("should update output path when config reload includes output", async () => {
-    const runOptions = createRunOptions();
-    loadConfigMock.mockResolvedValue({ output: "new-path.ts" });
-    runGenerateMock.mockResolvedValue(undefined);
-
-    startWatch({ inputPath: ".env.example", runOptions, cwd: "/workspace" });
-
-    const configWatcher = getWatcherHarness(1);
-    configWatcher.emit("change", "env-typegen.config.mjs");
-    await waitForDebounceWindow();
-
-    expect(runOptions.output).toBe("new-path.ts");
+    expect(getWatcherHarness(0).unwatchMock).toHaveBeenCalledWith([".env.example"]);
+    expect(getWatcherHarness(0).addMock).toHaveBeenCalledWith(["env.contract.mjs"]);
   });
 
   it("should report config reload failures", async () => {
-    loadConfigMock.mockRejectedValueOnce(new Error("reload failed"));
+    reloadMock.mockRejectedValueOnce(new Error("reload failed"));
 
-    startWatch({ inputPath: ".env.example", runOptions: createRunOptions(), cwd: "/workspace" });
+    start();
 
     const configWatcher = getWatcherHarness(1);
     configWatcher.emit("add", "/workspace/env-typegen.config.ts");
@@ -285,7 +244,7 @@ describe("startWatch", () => {
   });
 
   it("should close both watchers and exit on SIGINT", async () => {
-    startWatch({ inputPath: ".env.example", runOptions: createRunOptions() });
+    start();
 
     expect(sigintHandler).toBeTypeOf("function");
     sigintHandler?.();
@@ -295,29 +254,5 @@ describe("startWatch", () => {
     expect(getWatcherHarness(1).closeMock).toHaveBeenCalledTimes(1);
     expect(logMock).toHaveBeenCalledWith("Watcher stopped.");
     expect(vi.mocked(process.exit)).toHaveBeenCalledWith(0);
-  });
-
-  it("should exit 1 with a friendly error when an input file does not exist", () => {
-    existsSyncMock.mockReturnValue(false);
-
-    startWatch({ inputPath: "/tmp/nonexistent.env", runOptions: createRunOptions() });
-
-    expect(errorMock).toHaveBeenCalledWith("File not found: /tmp/nonexistent.env");
-    expect(vi.mocked(process.exit)).toHaveBeenCalledWith(1);
-    // Watcher must NOT have been started when the input is missing.
-    expect(watchMock).not.toHaveBeenCalled();
-  });
-
-  it("should exit 1 on the first missing file when multiple inputs are given", () => {
-    existsSyncMock.mockReturnValueOnce(true).mockReturnValueOnce(false);
-
-    startWatch({
-      inputPath: [".env.example", "/tmp/missing.env"],
-      runOptions: createRunOptions(),
-    });
-
-    expect(errorMock).toHaveBeenCalledWith("File not found: /tmp/missing.env");
-    expect(vi.mocked(process.exit)).toHaveBeenCalledWith(1);
-    expect(watchMock).not.toHaveBeenCalled();
   });
 });

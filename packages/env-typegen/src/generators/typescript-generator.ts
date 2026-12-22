@@ -1,13 +1,14 @@
-import type { ParsedEnvFile } from "../parser/types.js";
 import {
   GENERATED_HEADER,
+  type GeneratorInput,
+  type GeneratorOptions,
   processEnvInterface,
   sourceComment,
   toVariableModels,
 } from "./variable-model.js";
 
 /**
- * Generates a TypeScript source file from a parsed .env.example file.
+ * Generates a TypeScript source file from a contract or a parsed env file.
  *
  * Output structure:
  * 1. Header comments — generated-by notice and source file name
@@ -22,18 +23,19 @@ import {
  *
  * For an ambient-only `.d.ts` (without `export type` statements), use
  * `generateDeclaration` instead.
- *
- * `annotatedType` takes precedence over `inferredType` when both are set.
  */
-export function generateTypeScriptTypes(parsed: ParsedEnvFile): string {
-  const models = toVariableModels(parsed);
+export function generateTypeScriptTypes(
+  input: GeneratorInput,
+  options: GeneratorOptions = {},
+): string {
+  const models = toVariableModels(input);
   const clientKeys = models
     .filter(({ isClientSide }) => isClientSide)
     .map(({ key }) => JSON.stringify(key));
 
   const lines = [
     GENERATED_HEADER,
-    sourceComment(parsed),
+    ...sourceComment(input, options.source),
     "",
     "declare global {",
     "  namespace NodeJS {",

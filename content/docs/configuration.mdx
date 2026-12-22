@@ -16,28 +16,26 @@ export default defineConfig({
   generators: ["typescript", "zod"],
   format: true,
   schemaFile: "env.contract.mjs",
-  strict: true,
   diffTargets: [".env", ".env.example", ".env.production"],
   plugins: ["./plugins/custom-validator.mjs"],
 });
 ```
 
-For direct Node.js runtime execution, prefer `.mjs` or `.js` config files.
-TypeScript config files (`.ts`) require a runtime loader such as `tsx` or `ts-node`.
+`env-typegen.config.ts`, `.mts`, `.mjs` and `.js` are searched in that order. TypeScript files need
+Node.js 22.18 or later, which removes the types on its own. Use only types in them: no `enum`.
 
 ## Options
 
-| Option           | Used by         | Description                                                                                             |
-| ---------------- | --------------- | ------------------------------------------------------------------------------------------------------- |
-| `input`          | `generate`      | Env file, or list of files, to read                                                                     |
-| `output`         | `generate`      | File to write. Defaults to `src/env.ts`. With several inputs, only its directory and extension are used |
-| `generators`     | `generate`      | `typescript`, `zod`, `t3` and `declaration`. Defaults to `typescript`                                   |
-| `format`         | `generate`      | Format the output with Prettier. Defaults to `true`                                                     |
-| `inferenceRules` | `generate`      | Your own type inference rules                                                                           |
-| `schemaFile`     | `check`, `diff` | Contract file                                                                                           |
-| `strict`         | `check`, `diff` | Report undeclared variables as errors. Defaults to `true`                                               |
-| `diffTargets`    | `diff`          | Files to compare. Defaults to `.env` and `.env.production`                                              |
-| `plugins`        | `check`, `diff` | [Plugins](#plugin-contract): paths or objects                                                           |
+| Option           | Used by    | Description                                                                                             |
+| ---------------- | ---------- | ------------------------------------------------------------------------------------------------------- |
+| `input`          | all        | Env file, or list of files, to deduce the contract from                                                 |
+| `output`         | `generate` | File to write. Defaults to `src/env.ts`. With several inputs, only its directory and extension are used |
+| `generators`     | `generate` | `typescript`, `zod`, `t3` and `declaration`. Defaults to `typescript`                                   |
+| `format`         | `generate` | Format the output with Prettier. Defaults to `true`                                                     |
+| `inferenceRules` | all        | Your own type inference rules                                                                           |
+| `schemaFile`     | all        | Contract file. It wins over `input`                                                                     |
+| `diffTargets`    | `diff`     | Files to compare. Defaults to `.env` and `.env.production`                                              |
+| `plugins`        | all        | [Plugins](#plugin-contract): paths or objects                                                           |
 
 An option that a previous version had and this one does not is an error. The
 [migration guide](https://github.com/xabierlameiro/env-typegen/blob/main/packages/env-typegen/MIGRATION.md)
@@ -81,7 +79,6 @@ export default defineConfig({
 ```typescript
 export default defineConfig({
   schemaFile: "env.contract.mjs",
-  strict: true,
   diffTargets: [".env", ".env.staging", ".env.production"],
 });
 ```
@@ -104,22 +101,24 @@ CLI flags override config file values when both are provided.
 `--format` is the preferred generator flag. `--generator` is kept as a
 backward-compatible alias for existing scripts.
 
-| Flag          | Alias | Description                                    |
-| ------------- | ----- | ---------------------------------------------- |
-| `--input`     | `-i`  | Path to `.env.example` file(s). Repeatable     |
-| `--output`    | `-o`  | Output file path                               |
-| `--format`    | `-f`  | Generator(s): `ts`, `zod`, `t3`, `declaration` |
-| `--generator` | `-g`  | Alias for `--format`                           |
-| `--stdout`    |       | Write output to stdout instead of a file       |
-| `--dry-run`   |       | Preview output without writing files           |
-| `--no-format` |       | Skip Prettier formatting of output             |
-| `--mode`      | `-m`  | `augment` writes `env.d.ts` instead            |
-| `--check`     |       | Exit `1` if an output is missing or outdated   |
-| `--silent`    | `-s`  | Suppress success logs                          |
-| `--watch`     | `-w`  | Re-generate on file changes                    |
-| `--config`    | `-c`  | Path to config file                            |
-| `--version`   | `-v`  | Print version                                  |
-| `--help`      | `-h`  | Show help                                      |
+| Flag          | Alias | Description                                      |
+| ------------- | ----- | ------------------------------------------------ |
+| `--contract`  |       | Contract file                                    |
+| `--input`     | `-i`  | Env file to deduce the contract from. Repeatable |
+| `--output`    | `-o`  | Output file path                                 |
+| `--format`    | `-f`  | Generator(s): `ts`, `zod`, `t3`, `declaration`   |
+| `--generator` | `-g`  | Alias for `--format`                             |
+| `--stdout`    |       | Write output to stdout instead of a file         |
+| `--dry-run`   |       | Preview output without writing files             |
+| `--no-format` |       | Skip Prettier formatting of output               |
+| `--mode`      | `-m`  | `augment` writes `env.d.ts` instead              |
+| `--check`     |       | Exit `1` if an output is missing or outdated     |
+| `--silent`    | `-s`  | Suppress success logs                            |
+| `--watch`     | `-w`  | Re-generate on file changes                      |
+| `--plugin`    |       | Plugin module path. Repeatable                   |
+| `--config`    | `-c`  | Path to config file                              |
+| `--version`   | `-v`  | Print version                                    |
+| `--help`      | `-h`  | Show help                                        |
 
 ### `--check`
 
@@ -136,24 +135,24 @@ CRLF line endings are accepted.
 
 ## Validation command flags (`check`, `diff`)
 
-| Flag                      | Commands | Description                                                          |
-| ------------------------- | -------- | -------------------------------------------------------------------- |
-| `--env <path>`            | `check`  | Environment source path to validate                                  |
-| `--targets <list>`        | `diff`   | Comma-separated env targets for drift analysis                       |
-| `--contract <path>`       | all      | Contract file path (`env.contract.mjs` / `.js` / `.ts`)              |
-| `--example <path>`        | all      | Fallback `.env.example` used when no contract file is available      |
-| `--strict`                | all      | Validate extras as errors (default behavior)                         |
-| `--no-strict`             | all      | Downgrade undeclared variables to warnings                           |
-| `--json`                  | all      | Emit compact machine-readable JSON report                            |
-| `--json=compact`          | all      | Explicit alias of `--json` (compact machine-readable JSON)           |
-| `--json=pretty`           | all      | Emit pretty JSON report                                              |
-| `--output-file <path>`    | all      | Persist JSON report to file                                          |
-| `--debug-values`          | all      | Include raw values in issues (unsafe for CI logs)                    |
-| `--cloud-provider <name>` | all      | Add cloud snapshot source: `vercel`, `cloudflare`, `aws`             |
-| `--cloud-file <path>`     | all      | Cloud snapshot JSON file path                                        |
-| `--plugin <path>`         | all      | Plugin module path (repeatable). Module must export a `name` string. |
-| `--config <path>`         | all      | Config file path                                                     |
-| `--help`                  | all      | Show command help                                                    |
+| Flag                      | Commands | Description                                                           |
+| ------------------------- | -------- | --------------------------------------------------------------------- |
+| `--env <path>`            | `check`  | Env file to validate. Repeat it to combine several: the last one wins |
+| `--process-env`           | `check`  | Validate the variables of the process                                 |
+| `--targets <list>`        | `diff`   | Comma-separated env targets for drift analysis                        |
+| `--contract <path>`       | all      | Contract file                                                         |
+| `--input <path>`          | all      | Env file to deduce the contract from                                  |
+| `--max-warnings <n>`      | all      | Fail when there are more than `n` warnings                            |
+| `--json`                  | all      | Emit compact machine-readable JSON report                             |
+| `--json=compact`          | all      | Explicit alias of `--json` (compact machine-readable JSON)            |
+| `--json=pretty`           | all      | Emit pretty JSON report                                               |
+| `--output-file <path>`    | all      | Persist JSON report to file                                           |
+| `--debug-values`          | all      | Include the values that are not secret in issues (unsafe for CI logs) |
+| `--cloud-provider <name>` | all      | Add cloud snapshot source: `vercel`, `cloudflare`, `aws`              |
+| `--cloud-file <path>`     | all      | Cloud snapshot JSON file path                                         |
+| `--plugin <path>`         | all      | Plugin module path (repeatable). Module must export a `name` string.  |
+| `--config <path>`         | all      | Config file path                                                      |
+| `--help`                  | all      | Show command help                                                     |
 
 ## Plugin contract
 
@@ -169,8 +168,13 @@ export default {
   },
 
   transformContract(contract) {
-    // optional — mutate or replace the loaded contract before validation
-    return contract;
+    // optional — change the contract before it is validated and used. Also applies to generate
+    return {
+      vars: [
+        ...contract.vars,
+        { name: "REGION", expectedType: "string", required: true },
+      ],
+    };
   },
 
   transformReport(report) {
@@ -202,9 +206,8 @@ export default defineConfig({
 
 ## Defaults and path resolution
 
-- Strict mode is enabled by default for validation commands.
-- `diff` defaults to `.env,.env.production` when targets are not provided.
-- When `--contract` is omitted, env-typegen auto-discovers `env.contract.mjs` or `env.contract.js`.
+- Every command finds the contract [in the same way](/docs/validation#where-the-contract-comes-from).
+- `diff` compares `.env` and `.env.production` when targets are not provided.
 - Paths in flags are resolved from your current working directory.
 - Paths in the config file are resolved from the directory of that file.
 

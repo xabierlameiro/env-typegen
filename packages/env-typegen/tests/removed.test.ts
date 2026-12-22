@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { runCli } from "../src/cli.js";
 import { loadConfig } from "../src/config.js";
-import { REMOVED_COMMANDS, REMOVED_CONFIG_KEYS } from "../src/removed.js";
+import { REMOVED_COMMANDS, REMOVED_CONFIG_KEYS, REMOVED_OPTIONS } from "../src/removed.js";
 
 const MIGRATION_GUIDE = path.resolve(import.meta.dirname, "../MIGRATION.md");
 
@@ -58,6 +58,17 @@ describe("removed features", () => {
     }
   });
 
+  it.each([
+    ["check", ["--strict"], "--max-warnings 0"],
+    ["diff", ["--no-strict"], "--max-warnings 0"],
+    ["check", ["--example", ".env.example"], "--input"],
+    ["check", ["--example=.env.example"], "--input"],
+  ])("should reject %s %j with an alternative", async (command, args, alternative) => {
+    const run = runCli([command, ...args], dir);
+    await expect(run).rejects.toThrow("option was removed in 0.4.0");
+    await expect(run).rejects.toThrow(alternative);
+  });
+
   describe("configuration keys", () => {
     const CONFIG =
       'export default { input: ".env.example", writePolicy: {}, policyPackTrust: {} };\n';
@@ -84,7 +95,11 @@ describe("removed features", () => {
 
   it("should document every removed command and key in the migration guide", () => {
     const guide = readFileSync(MIGRATION_GUIDE, "utf8");
-    for (const name of [...Object.keys(REMOVED_COMMANDS), ...Object.keys(REMOVED_CONFIG_KEYS)]) {
+    for (const name of [
+      ...Object.keys(REMOVED_COMMANDS),
+      ...Object.keys(REMOVED_CONFIG_KEYS),
+      ...Object.keys(REMOVED_OPTIONS),
+    ]) {
       expect(guide).toContain(`\`${name}\``);
     }
   });
