@@ -21,7 +21,7 @@
     "developer-tools",
     "type-inference"
   ],
-  "homepage": "https://github.com/xabierlameiro/dotenv-codegen",
+  "homepage": "https://xabierlameiro.com/dotenv-codegen",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/xabierlameiro/dotenv-codegen.git"
