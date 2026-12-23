@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/xabierlameiro/dotenv-codegen/compare/dotenv-codegen@0.4.0...dotenv-codegen@0.4.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* link the npm package to its page ([#166](https://github.com/xabierlameiro/dotenv-codegen/issues/166)) ([db53884](https://github.com/xabierlameiro/dotenv-codegen/commit/db53884094f209f78646a565eb02b818cb4ff154))
+
 ## [0.4.0](https://github.com/xabierlameiro/dotenv-codegen/compare/dotenv-codegen@0.3.1...dotenv-codegen@0.4.0) (2026-12-22)
 
 
